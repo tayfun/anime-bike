@@ -51,6 +51,8 @@ function hallGeo() {
   p.push(part(box(26, 1.4, 17), 0xbdb7a8, mat(0, 0.7, 0)));
   for (let i = 0; i < 4; i++) p.push(part(box(9, 0.35, 1.0), 0xcbc5b6, mat(0, 1.22 - i * 0.35, 8.9 + i * 0.9)));
   p.push(part(box(19, 4.8, 11), CREAM, mat(0, 3.8, -0.5)));
+  p.push(part(box(19.06, 0.55, 11.06), 0xb3a58c, mat(0, 5.93, -0.5)), part(box(19.04, 0.6, 11.04), 0xcdbfa4, mat(0, 5.4, -0.5)));          // the deep eaves shade the top of the walls
+  for (let i = 0; i < 10; i++) for (const x of [-1.45, 0, 1.45]) p.push(part(box(1.36, 0.14, 0.92), [0xb5ae9f, 0xa8a294, 0xc2bcae][(i + Math.round(x)) % 3 < 0 ? 0 : (i + Math.round(Math.abs(x))) % 3], mat(x + (i % 2 ? 0.2 : -0.2), 0.09, 12.6 + i * 1.0)));          // flagstone approach
   p.push(part(box(5.4, 3.8, 0.3), WOOD, mat(0, 3.3, 5.05)));
   for (const x of [-7, 7]) { p.push(part(box(3.4, 2.4, 0.3), 0x3f6b55, mat(x, 3.9, 5.05))); for (let j = -4; j <= 4; j++) p.push(part(box(0.08, 2.4, 0.36), 0x2c4a3b, mat(x + j * 0.36, 3.9, 5.05))); }
   for (let i = 1; i < 4; i++) { const ry = i * Math.PI / 2, L = i % 2 ? 16.6 : 24.6; for (const yy of [1.95, 2.3]) p.push(part(box(L, 0.11, 0.11), RED, mat(Math.sin(ry) * (i % 2 ? 12.3 : 8.3), yy, Math.cos(ry) * (i % 2 ? 12.3 : 8.3), ry + Math.PI / 2 * 0))); }
@@ -108,6 +110,7 @@ function eaves(p, roof, w, y, rw, rh) {
   p.push(part(box(w + 1.9, 0.24, w + 1.9), RED, mat(0, y + 0.38, 0)));
   p.push(part(box(w + 3.0, 0.2, w + 3.0), 0x8f2a1c, mat(0, y + 0.6, 0)));
   tiledRoof(p, roof, 0.26, 0, 0, y + 0.66, 0, rw, rh, rw);
+  { const mm = mat(0, y + 0.5, 0, 0, rw - 0.3, rh, rw - 0.3); p.push(part(roof, 0x4a2a20, mm), part(roofRibs(0.26, 0, rw - 0.3, rh, rw - 0.3, 0.62, true), 0x8c5a45, mm)); }          // timber soffit with rafters
   for (let k = 0; k < 4; k++) p.push(part(box(0.16, 0.14, rw * 0.66), 0x6a7590, mat(Math.sin(k * Math.PI / 2 + Math.PI / 4) * rw * 0.25, y + 0.66 + rh * 0.36, Math.cos(k * Math.PI / 2 + Math.PI / 4) * rw * 0.25, k * Math.PI / 2 + Math.PI / 4, 1, 1, 1, Math.atan2(rh * 0.5, rw * 0.6))));
 }
 
@@ -115,6 +118,7 @@ function pagodaGeo() {
   const p = [], roof = roofGeo(0.26, 0, 96);
   p.push(part(box(11, 0.6, 11), 0xa9a396, mat(0, 0.3, 0)), part(box(9.4, 0.5, 9.4), 0xbdb7a8, mat(0, 0.85, 0)));
   for (let i = 0; i < 3; i++) p.push(part(box(3, 0.28, 0.7), 0xcbc5b6, mat(0, 0.96 - i * 0.3, 4.9 + i * 0.55)));
+  for (let i = 0; i < 5; i++) for (const x of [-0.72, 0.72]) p.push(part(box(1.3, 0.14, 0.9), [0xb5ae9f, 0xa8a294, 0xc2bcae][(i + (x > 0)) % 3], mat(x + (i % 2 ? 0.12 : -0.12), 0.07, 6.9 + i * 1.02)));          // flagstone approach
   let y = 1.1;
   for (let i = 0; i < 5; i++) {
     const w = 6.5 - i * 0.98, h = 2.3;

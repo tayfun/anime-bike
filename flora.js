@@ -30,15 +30,15 @@ function leafy(material) {
     base(sh); sh.uniforms.uLeaf = { value: leafTex };
     sh.fragmentShader = 'uniform sampler2D uLeaf;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       if (vColor.g > vColor.r * 1.12) { vec3 q = vWp * 0.62;
-        vec3 wn = abs(inverseTransformDirection(normalize(vNormal), viewMatrix));
+        vec3 vn = normalize(vNormal), wn = abs(inverseTransformDirection(vn, viewMatrix));
         vec2 st = wn.z > wn.x && wn.z > wn.y ? q.xy : (wn.x > wn.y ? q.zy + 0.4 : q.xz + 0.7);
         vec4 sp = texture2D(uLeaf, st), s2 = texture2D(uLeaf, st * 1.31 + 0.31), s3 = texture2D(uLeaf, st * 0.77 + 0.63);
         sp = s2.a > sp.a ? s2 : sp; sp = s3.a > sp.a ? s3 : sp;
-        if (sp.a < 0.5) discard;
-        diffuseColor.rgb *= (0.66 + 0.5 * sp.r) * (gl_FrontFacing ? 1.0 : 0.62); }`);
+        float lf = smoothstep(0.4, 0.6, sp.a);
+        if (lf < 0.5 && abs(dot(vn, normalize(vViewPosition))) < 0.36) discard;          // leaves break up the outline; the body of the crown stays solid
+        diffuseColor.rgb *= mix(0.6, 0.7 + 0.46 * sp.r, lf); }`);
   };
-  material.customProgramCacheKey = () => 'leafy';
-  material.side = THREE.DoubleSide;
+  material.customProgramCacheKey = () => 'leafy2';
   return material;
 }
 
@@ -46,8 +46,8 @@ function leafy(material) {
 function sakuraVariant(seed) {
   const r = W.rng(seed), parts = [], blobs = [], BARK = 0x4d3730;
   const lx = (r() - 0.5) * 0.9, lz = (r() - 0.5) * 0.9, sy = 2.3 + r() * 0.5;
-  parts.push(taperTube([[0, -0.4, 0], [lx * 0.5 + 0.12, 0.8, lz * 0.1], [lx * 0.6, 1.6, lz * 0.9 - 0.1], [lx, sy, lz]], 0.46, 0.26, BARK, 10));
-  parts.push(part(new THREE.SphereGeometry(0.31, 10, 8), BARK, mat(lx, sy - 0.02, lz, 0, 1, 0.9, 1)));      // knuckle where the limbs fork
+  parts.push(taperTube([[0, -0.4, 0], [lx * 0.5 + 0.12, 0.8, lz * 0.1], [lx * 0.6, 1.6, lz * 0.9 - 0.1], [lx, sy, lz]], 0.4, 0.24, BARK, 10));
+  parts.push(part(new THREE.SphereGeometry(0.28, 10, 8), BARK, mat(lx, sy - 0.02, lz, 0, 1, 0.9, 1)));      // knuckle where the limbs fork
   const puff = (x, y, z, s) => { blobs.push([x + (r() - 0.5) * 0.5, y + (r() - 0.5) * 0.4, z + (r() - 0.5) * 0.5, s * 0.68]); for (let k = 0; k < 3; k++) blobs.push([x + (r() - 0.5) * 1.8, y + (r() - 0.35) * 1.1, z + (r() - 0.5) * 1.8, s * (0.36 + r() * 0.16)]); };
   const nb = 5 + (r() * 2 | 0);
   for (let i = 0; i < nb; i++) {
@@ -95,7 +95,7 @@ export function buildSakura(scene) {
   // the avenue: two tight rows, a looser third row on the inland side
   const [s0, s1] = ZONES.sakura;
   for (let u = s0 - 0.012; u < s1 + 0.006; u += 7.0 / W.LEN) {
-    for (const side of [-1, 1]) { W.roadPoint(u + (r() - 0.5) * 0.002, side * (4.7 + r() * 0.9), p); add(p.x, p.z, 0.95 + r() * 0.3); }
+    for (const side of [-1, 1]) { W.roadPoint(u + (r() - 0.5) * 0.002, side * (side > 0 && u > 0.262 && u < 0.318 ? 9.5 + r() : 4.7 + r() * 0.9), p); add(p.x, p.z, 0.95 + r() * 0.3); }          // one row steps back where the camera rides alongside
     if (r() < 0.45) { W.roadPoint(u, -(12 + r() * 7), p); add(p.x, p.z, 0.9 + r() * 0.5); }
   }
   // a small grove in the coast meadow below Fuji
@@ -114,7 +114,7 @@ export function buildSakura(scene) {
     sh.vertexShader = 'varying vec3 vBk;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBk = position;');
     sh.fragmentShader = 'varying vec3 vBk;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { float band = smoothstep(0.5, 0.62, fract(vBk.y * 3.7 + 0.3 * sin(vBk.x * 8.0 + vBk.z * 6.0))) * smoothstep(1.0, 0.86, fract(vBk.y * 3.7 + 0.3 * sin(vBk.x * 8.0 + vBk.z * 6.0)));
-        diffuseColor.rgb *= mix(0.96, 1.13, band); }`); }; }
+        diffuseColor.rgb *= mix(0.99, 1.04, band); }`); }; }
   tm.customProgramCacheKey = () => 'sakuraLimb2';
   variants.forEach((v, i) => scene.add(instanced(v.trunk, tm, trees[i], { cast: true })));
   // sprays of five-petalled blossom painted once and scattered over the canopy
@@ -247,7 +247,8 @@ export function buildBamboo(scene) {
     for (let i = 0; i < 16; i++) { const y = h - i * h / 16; c.fillStyle = 'rgba(40,60,20,.6)'; c.fillRect(0, y - 1.5, w, 1.5); c.fillStyle = 'rgba(255,255,225,.55)'; c.fillRect(0, y - 4.5, w, 3); }
   });
   const sMat = sway(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }), 0.035, 0.9, 2, 1);
-  scene.add(instanced(stalkGeo, sMat, stalks, { cast: true, receive: true }));
+  { const near = [], far = []; for (const k of stalks) { p.setFromMatrixPosition(k.m); (W.info(p.x, p.z).d < 7 ? near : far).push(k); }          // deep in the grove the floor is in even shade
+    scene.add(instanced(stalkGeo, sMat, near, { cast: true, receive: true })); scene.add(instanced(stalkGeo, sMat, far, { receive: true })); }
   const lMat = sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x3d6a1c, emissiveIntensity: 0.35 }), 0.12, 1.4, 1, 1);
   scene.add(instanced(leafGeo, lMat, leaves));
   scene.add(instanced(leafGeo, lMat, leavesNear, { cast: true }));
@@ -299,7 +300,7 @@ export function buildPines(scene) {
     for (let i = 0; i < 10; i++) {
       const a = i * 2.4 + q(), rad = i < 9 ? 0.8 + q() * 1.9 : 0, y = 3.5 + (i % 4) * 0.7 + q() * 0.4, s = 1.0 + q() * 0.7;
       const bx = lx * (y / 5.2) + Math.cos(a) * rad, bz = lz * (y / 5.2) + Math.sin(a) * rad;
-      parts.push(part(new THREE.CylinderGeometry(0.06, 0.1, rad + 0.3, 5), 0x5b4234, mat((bx + lx * 0.8) / 2, y - 0.25, (bz + lz * 0.8) / 2, -a, 1, 1, 1, 0, Math.PI / 2 - 0.25)));
+      if (rad > 0.3) parts.push(part(new THREE.CylinderGeometry(0.05, 0.09, rad * 0.8, 5), 0x5b4234, mat(lerp(lx * y / 5.2, bx, 0.42), y - 0.3, lerp(lz * y / 5.2, bz, 0.42), -a, 1, 1, 1, 0, Math.PI / 2 - 0.3)));
       parts.push(part(pad, [0x3f7d48, 0x4f9455, 0x387443][i % 3], mat(bx, y, bz, a, s, s * 0.72, s)));
     }
     return merged(parts);
@@ -368,7 +369,7 @@ export function buildForest(scene) {
   };
   for (let i = 0; i < 16000; i++) tryAdd(-340 + r() * 680, -330 + r() * 480, 0.47);
   for (let i = 0; i < 6000; i++) tryAdd(-800 + r() * 1600, -800 + r() * 920, 0.5);
-  const mk = () => mottle(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 1.6, 0.86, 1.1), m = mk(), mLeaf = leafy(mk());          // only trees near the road get the leaf shells
+  const mk = () => mottle(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 1.6, 0.86, 1.1), m = leafy(mk()), mLeaf = m;          // one leaf-painted style for every tree
   const c1 = blobGeo(1, 0.25, 2.2, noise), c2 = blobGeo(1, 0.25, 6.1, noise);
   const broadFar = merged([
     part(cyl(0.2, 0.3, 2.4, 5), 0x4c3828, mat(0, 1.2, 0)),
@@ -409,10 +410,18 @@ export function buildMeadow(scene) {
     if (W.inZone(u, ZONES.bamboo, 0.01)) continue;
     W.roadPoint(u, off, p);
     const h = W.height(p.x, p.z);
-    if (h < 1.6 || W.paddyMask(p.x, p.z) > 0.02 || W.shoreParam(p.x, p.z) > 116 || onPad(p.x, p.z) || W.info(p.x, p.z).d < 8) continue;
+    if (h < 1.6 || W.paddyMask(p.x, p.z) > 0.02 || W.shoreParam(p.x, p.z) > 116 || onPad(p.x, p.z) || W.info(p.x, p.z).d < 8 || W.phlox(p.x, p.z, u, -off)) continue;
     const s = 1.2 + r() * 1.3;
     grass.push({ m: mat(p.x, h - 0.03, p.z, r() * 6.283, s), c: col(0.21 + r() * 0.1, 0.55, 0.36 + r() * 0.16) });
     if (r() < 0.09) flowers.push({ m: mat(p.x + 0.05, h + 0.2 * s, p.z, r() * 6.283, 0.022 + r() * 0.016), c: new THREE.Color([0xffffff, 0xffe066, 0xff9ec4, 0xc9a6ff][r() * 4 | 0]) });
+  }
+  // moss phlox carpets in the meadow below Fuji
+  for (let i = 0; i < 26000; i++) {
+    const u = lerp(0.832, 0.898, r()), off = -(7 + r() * 27);
+    W.roadPoint(u, off, p);
+    const k = W.phlox(p.x, p.z, u, -off); if (!k) continue;
+    const h = W.height(p.x, p.z), cc = new THREE.Color(W.PHLOX[k - 1]); cc.offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.3) * 0.12);
+    { const fs = 0.05 + r() * 0.04; flowers.push({ m: mat(p.x, h + 0.1, p.z, r() * 6.283, fs, 0.16 + r() * 0.1, fs), c: cc }); }
   }
   // dune grass and pebbles on the beach
   const pebbles = [];

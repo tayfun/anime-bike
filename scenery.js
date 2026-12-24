@@ -28,6 +28,7 @@ function terrainColor(x, z, h, out) {
     if (W.inZone(i.u, W.ZONES.sakura, 0.004)) out.lerp(C2.set(0xf2bfd0), sm(9, 2, i.d) * 0.1 * (0.5 + n2));
     out.lerp(C2.set(0xa9966c), sm(3.2, 1.6, i.d) * 0.6);                    // worn verge
   }
+  if (i.d < 34 && i.side < 0) { const k = W.phlox(x, z, i.u, i.d); if (k) out.lerp(C2.set(W.PHLOX[k - 1]), 0.9); }
   for (const p of W.PADS) {
     const d = Math.hypot(x - p.x, z - p.z);
     if (d < p.r + 4 && p.h > 2) out.lerp(C2.set(0xd6cdb6), 1 - sm(p.r - 2, p.r + 3, d));
@@ -127,11 +128,11 @@ export function buildSky(scene) {
 // ---------------------------------------------------------------- sea
 export function buildSea(scene) {
   const m = new THREE.ShaderMaterial({
-    uniforms: { sunDir: { value: W.SUN }, uTime: U.time, fogColor: FOG.color, fogDensity: FOG.density },
+    uniforms: { sunDir: { value: W.SUN }, uTime: U.time, fogColor: FOG.color, fogDensity: FOG.density, islet: { value: [[-150, 255, 1], [165, 285, 1.4], [330, 230, 0.8], [-20, 420, 1.8]].map(([x, z, k]) => new THREE.Vector4(x, z, k, x)) } },
     transparent: true,
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: SKY_GLSL + /* glsl */`
-      varying vec3 vW; uniform vec3 fogColor; uniform float fogDensity;
+      varying vec3 vW; uniform vec3 fogColor; uniform float fogDensity; uniform vec4 islet[4];
       float wv(vec2 p){ return sin(p.x*0.21 + uTime*0.9)*0.5 + sin(p.y*0.33 - uTime*1.1 + p.x*0.12)*0.35 + vn(p*0.9 + uTime*0.3)*0.6 + vn(p*2.7 - uTime*0.5)*0.25; }
       void main(){
         vec2 p = vW.xz; float dist = distance(cameraPosition, vW);
@@ -146,11 +147,19 @@ export function buildSea(scene) {
         vec3 water = mix(vec3(0.10, 0.46, 0.50), vec3(0.015, 0.17, 0.36), smoothstep(0.16, 0.6, m));
         vec3 col = mix(water, skyFull(Rs), fres);
         col += vec3(1.0, 0.82, 0.58) * pow(max(dot(R, sunDir), 0.), 220.) * 5.0;
+        { vec3 tn = vec3(0.1197, 0., 0.9928), Rr = normalize(R + vec3(0., 0.12, 0.));          // the sea gate mirrored in the water
+          float tt = dot(vec3(30., 0., 172.) - vW, tn) / dot(Rr, tn);
+          if (tt > 0.) { vec3 hp = vW + Rr * tt; float s = abs(dot(hp.xz - vec2(30., 172.), vec2(0.9928, -0.1197))), y = hp.y;
+            float g = max(max(smoothstep(0.75, 0.5, abs(s - 6.63)) * step(y, 10.8), smoothstep(8.2, 7.7, s) * smoothstep(0.5, 0.3, abs(y - 7.8))), max(smoothstep(9.2, 8.7, s) * smoothstep(0.85, 0.6, abs(y - 10.9)), smoothstep(0.6, 0.35, s) * step(8.2, y) * step(y, 10.2)));
+            col = mix(col, vec3(0.55, 0.11, 0.07), g * 0.62 * smoothstep(60., 20., tt)); } }
         float fl = m - 0.165 - 0.02*sin(uTime*0.7 + p.x*0.07);
         float foam = smoothstep(0.11, 0.0, abs(fl)) * (0.6 + 0.4*vn(p*1.3 + vec2(uTime*0.6, 0.)));
         foam += smoothstep(0.03, 0.0, abs(fl - 0.10 - 0.03*sin(uTime*0.5 + p.x*0.04))) * vn(p*0.9 - uTime*0.4) * 0.6;
         float rg = min(distance(p, vec2(36.58, 171.21)), distance(p, vec2(23.42, 172.79)));
         foam += smoothstep(2.1, 1.1, rg) * (0.25 + 0.65 * vn(p*3.2 + uTime));
+        for (int k = 0; k < 4; k++) { vec4 q = islet[k]; vec2 dq = p - q.xy; float cs = cos(q.w), sn = sin(q.w);
+          float dd = length(vec2(dq.x * cs - dq.y * sn, dq.x * sn + dq.y * cs) / (vec2(22., 15.) * q.z)) + 0.05 * vn(p * 0.35);
+          foam += smoothstep(1.3, 1.08, dd) * smoothstep(0.7, 0.95, dd) * (0.35 + 0.65 * vn(p * 1.1 + uTime * 0.5)); }
         col = mix(col, vec3(1.0), clamp(foam, 0., 1.) * 0.85);
         float a = smoothstep(0.125, 0.16, m);
         float fd = fogDensity * 0.7; float f = 1. - exp(-fd*fd*dist*dist);
@@ -176,7 +185,7 @@ export function buildFuji(scene) {
       const rad = R * rr * (1 + 0.05 * (noise(ca * 2.5 + 5, sa * 2.5 + rr * 3) - 0.5));
       let y = H * prof(rr) - 110 * sm(0.5, 0.88, rr);      // the outer skirt sinks under the foothills
       y += (fbm(ca * 7 + rr * 5, sa * 7 - rr * 3, 4) - 0.5) * H * 0.07 * sm(0.0, 0.25, rr);
-      if (j === 0) y -= H * 0.03 * noise(ca * 2.2 + 3, sa * 2.2);
+      { const cap = H * 0.915; if (y > cap) y = cap - H * 0.014 * noise(ca * 2.2 + 3, sa * 2.2) - (j === 0 ? H * 0.02 : 0); }          // flat crater rim with a few notches
       pos.push(ca * rad, y, sa * rad);
       const line = H * (0.50 + 0.10 * fbm(ca * 4 + 10, sa * 4, 3));
       const streak = (noise(ca * 26, sa * 26) - 0.5) * H * 0.22 + (noise(ca * 60, sa * 60) - 0.5) * H * 0.08;
@@ -240,7 +249,7 @@ export function buildPaddies(scene) {
       void main(){
         float dist = distance(cameraPosition, vW);
         vec2 rip = vec2(sin(vW.x*0.6 + uTime*1.1) + sin(vW.z*0.8 - uTime*0.9 + vW.x*0.3), cos(vW.z*0.7 + uTime*1.3) + sin(vW.x*0.9 + uTime*0.7));
-        vec4 uv = vUv; uv.xy += rip * 0.0016 * uv.w / (1.0 + dist*0.03); uv.xy = clamp(uv.xy, 0.003 * uv.w, 0.997 * uv.w);
+        vec4 uv = vUv; uv.xy += rip * 0.0016 * uv.w / (1.0 + dist*0.03); uv.xy = clamp(uv.xy, 0.012 * uv.w, 0.988 * uv.w);
         vec3 refl = texture2DProj(tDiffuse, uv).rgb;
         vec3 V = normalize(cameraPosition - vW);
         float fres = 0.22 + 0.78 * pow(1. - max(V.y, 0.), 2.2);
@@ -295,7 +304,7 @@ export function buildPaddies(scene) {
   const birds = [];
   for (let i = 0; birds.length < 22 && i < 4000; i++) {
     const x = P.x0 + 10 + r() * (P.x1 - P.x0 - 20), z = P.z0 + 10 + r() * (P.z1 - P.z0 - 20), d = W.info(x, z).d;
-    if (d < 7 || d > 34 || W.height(x, z) > 1.1) continue;
+    if (d < 13 || d > 40 || W.height(x, z) > 1.1) continue;
     birds.push({ m: mat(x, W.WATER_Y - 0.25, z, r() * 6.283, 1.2 + r() * 0.3) });
   }
   scene.add(instanced(egret, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), birds, { cast: true }));

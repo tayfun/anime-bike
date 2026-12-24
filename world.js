@@ -149,3 +149,13 @@ export function height(x, z) {
   const w = lerp(sm(4.5, 17, i.d), sm(3, 8.5, i.d), Math.max(paddyMask(x, z), sm(0.5, -1.5, hr)));
   return lerp(i.y - 0.12, hr, w);
 }
+
+// moss-phlox carpets in the meadow below Fuji: 0 = grass, 1..4 = a colour band
+export const PHLOX = [0xe2549a, 0xf6a9cb, 0xf7f1f6, 0xa78be0];
+export function phlox(x, z, u, d) {
+  if (u < 0.834 || u > 0.896 || d < 7.5 || d > 33) return 0;
+  const w = d * 0.26 + 2.2 * Math.sin(x * 0.07 + z * 0.045) + 1.4 * Math.sin(z * 0.11 - x * 0.03);
+  const band = ((Math.floor(w) % 5) + 5) % 5, f = w - Math.floor(w);
+  if (band === 4 || f < 0.1 || f > 0.9) return 0;          // grass paths between the bands
+  return band + 1;
+}
