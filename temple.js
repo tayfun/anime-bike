@@ -127,11 +127,36 @@ function pagodaGeo() {
 }
 
 // bronze incense burner with its own little roof
+// purification pavilion: a stone water basin under a small tiled roof on four posts
 function burnerGeo() {
-  const p = [], B = 0x5e6b5a;
-  p.push(part(cyl(1.1, 0.8, 0.9, 12), B, mat(0, 1.0, 0)), part(cyl(0.5, 0.7, 0.6, 12), B, mat(0, 0.3, 0)), part(cyl(1.0, 1.0, 0.12, 12), 0xd9d4c8, mat(0, 1.42, 0)));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(part(cyl(0.07, 0.07, 1.7, 6), RED, mat(sx * 1.0, 2.2, sz * 1.0)));
-  p.push(part(roofGeo(0.35), ROOF, mat(0, 3.0, 0, 0, 3.6, 1.0, 3.6)));
+  const p = [], S = 0x8f8a80;
+  p.push(part(box(4.0, 0.16, 4.0), 0xa9a396, mat(0, 0.08, 0)));
+  p.push(part(box(1.9, 0.62, 1.1), S, mat(0, 0.6, 0)), part(box(0.5, 0.3, 0.9), 0x7b766d, mat(-0.55, 0.3, 0)), part(box(0.5, 0.3, 0.9), 0x7b766d, mat(0.55, 0.3, 0)));
+  p.push(part(box(1.62, 0.05, 0.82), 0x5aa9c9, mat(0, 0.9, 0)));                                  // water
+  for (const x of [-0.45, 0.2]) p.push(part(cyl(0.012, 0.012, 0.75, 5), 0xd8c9a0, mat(x, 0.96, 0.1, 0.4, 1, 1, 1, 0, Math.PI / 2 - 0.1)), part(cyl(0.05, 0.04, 0.07, 8), 0xd8c9a0, mat(x + 0.33, 0.95, -0.04)));   // ladles
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(part(cyl(0.1, 0.11, 2.8, 8), RED, mat(sx * 1.5, 1.5, sz * 1.5)), part(box(0.34, 0.2, 0.34), S, mat(sx * 1.5, 0.2, sz * 1.5)));
+  for (const k of [0, 1]) for (const s of [-1, 1]) p.push(part(box(3.5, 0.16, 0.16), RED, mat(k ? s * 1.5 : 0, 2.82, k ? 0 : s * 1.5, k ? Math.PI / 2 : 0)));
+  const roof = roofGeo(0.3, 0.14, 48);
+  p.push(part(roof, 0x4a2a20, mat(0, 2.78, 0, 0, 4.6, 1.5, 4.6)));
+  tiledRoof(p, roof, 0.3, 0.14, 0, 2.92, 0, 4.8, 1.5, 4.8);
+  p.push(part(box(1.5, 0.16, 0.2), DARK, mat(0, 4.45, 0)));
+  return merged(p);
+}
+
+// small shrine by the sea: white walls, red posts, tiled roof, stone plinth and steps
+function shrineGeo() {
+  const p = [];
+  p.push(part(box(5.4, 0.5, 4.6), STONE, mat(0, 0.25, 0)));
+  for (let i = 0; i < 2; i++) p.push(part(box(2.0, 0.22, 0.5), 0xbdb7a8, mat(0, 0.36 - i * 0.22, 2.5 + i * 0.45)));
+  p.push(part(box(3.6, 2.1, 2.8), CREAM, mat(0, 1.55, 0)), part(box(1.1, 1.6, 0.1), WOOD, mat(0, 1.3, 1.42)), part(box(3.9, 0.2, 3.1), RED, mat(0, 0.6, 0)));
+  for (const x of [-1.25, 1.25]) p.push(part(box(0.7, 0.8, 0.1), 0x3f6b55, mat(x, 1.75, 1.42)));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(part(cyl(0.13, 0.14, 2.3, 8), RED, mat(sx * 1.95, 1.65, sz * 1.55)));
+  p.push(part(box(4.4, 0.24, 3.6), RED, mat(0, 2.72, 0)));
+  const roof = roofGeo(0.3, 0.2, 48);
+  p.push(part(roof, 0x4a2a20, mat(0, 2.74, 0, 0, 6.2, 1.9, 5.2)));
+  tiledRoof(p, roof, 0.3, 0.2, 0, 2.9, 0, 6.4, 1.9, 5.4);
+  p.push(part(box(2.9, 0.24, 0.3), DARK, mat(0, 4.86, 0)));
+  for (const x of [-1.45, 1.45]) p.push(part(new THREE.ConeGeometry(0.12, 0.5, 4), GOLD, mat(x, 5.1, 0)));
   return merged(p);
 }
 
@@ -180,7 +205,7 @@ export function buildTemple(scene) {
     mk(pagodaGeo(), pag.x, pag.h - 0.05, pag.z, Math.atan2(q.x - pag.x, q.z - pag.z), 1.05); }
   mk(burnerGeo(), hall.x + 21, hall.h - 0.1, hall.z + 2.5, 0.12);
   // lantern pairs by the hall steps
-  for (const dz of [-7, 7]) mk(lg, hall.x + 15, hall.h, hall.z + dz + 1.5, 0, 1.3);
+  for (const dz of [-9.5, 9.5]) mk(lg, hall.x + 15, hall.h, hall.z + dz + 1.5, 0, 1.3);
 
   // farmhouses among the paddies
   const hg = houseGeo();
@@ -188,7 +213,7 @@ export function buildTemple(scene) {
 
   // seaside shrine and the gate standing in the sea
   const sh = W.PADS[7];
-  mk(hg, sh.x, sh.h, sh.z, Math.PI, 0.55).material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, color: 0xff9a80 });
+  mk(shrineGeo(), sh.x, sh.h - 0.1, sh.z, Math.PI, 0.95);
   mk(tg, sh.x, sh.h - 0.1, sh.z - 7, 0, 0.8);
   mk(tg, 30, -2.2, 172, 0.12, 2.6);
   for (const [x, z] of [[36.58, 171.21], [23.42, 172.79]]) { const b = new THREE.Mesh(cyl(0.62, 0.7, 0.9, 12), new THREE.MeshStandardMaterial({ color: 0x3d1a16, roughness: 0.5 })); b.position.set(x, 0.1, z); scene.add(b); }

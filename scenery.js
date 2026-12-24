@@ -97,7 +97,7 @@ export function buildRoad(scene) {
     gr.addColorStop(0.84, 'rgba(120,105,80,0)'); gr.addColorStop(1, 'rgba(120,105,80,.55)');
     c.fillStyle = gr; c.fillRect(0, 0, w, h);
     for (const x0 of [0.25, 0.63]) { const rg = c.createLinearGradient(w * x0, 0, w * (x0 + 0.12), 0); rg.addColorStop(0, 'rgba(95,80,60,0)'); rg.addColorStop(0.5, 'rgba(95,80,60,.30)'); rg.addColorStop(1, 'rgba(95,80,60,0)'); c.fillStyle = rg; c.fillRect(w * x0, 0, w * 0.12, h); }
-    for (let i = 0; i < 260; i++) { const v = 120 + Math.random() * 90 | 0; c.fillStyle = `rgba(${v},${v - 8},${v - 22},.55)`; c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 0.8 + Math.random() * 1.6, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 170; i++) { const v = 150 + Math.random() * 70 | 0; c.fillStyle = `rgba(${v},${v - 8},${v - 22},.32)`; c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 1.2, 0, 6.3); c.fill(); }
   }, [1, 1]);
   const road = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   road.receiveShadow = true;

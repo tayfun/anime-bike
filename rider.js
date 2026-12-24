@@ -96,7 +96,7 @@ export function buildRider() {
     tube(L(V3(s * 0.25, 1.112, 0.2)), L(V3(s * 0.285, 1.108, 0.13)), 0.017, M.leather, steer);
     const g = new THREE.Object3D(); g.position.copy(L(V3(s * 0.268, 1.125, 0.165))); steer.add(g); grips.push(g);
   }
-  const weave = canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#c9a063'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(90,55,20,.7)'; c.lineWidth = 2; for (let i = -64; i < 128; i += 8) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 64, 64); c.stroke(); c.beginPath(); c.moveTo(i + 64, 0); c.lineTo(i, 64); c.stroke(); } }, [3, 2]);
+  const weave = canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#d2a765'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(96,58,22,.9)'; c.lineWidth = 3; for (let i = -64; i < 128; i += 8) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 64, 64); c.stroke(); c.beginPath(); c.moveTo(i + 64, 0); c.lineTo(i, 64); c.stroke(); } }, [3, 2]);
   const wick = std(0xffffff, 0.9, { map: weave, side: THREE.DoubleSide });
   const basket = new THREE.Group(); basket.position.copy(L(V3(0, 0.93, 0.66))); steer.add(basket);
   const bw = 0.3, bh = 0.17, bd = 0.22;
