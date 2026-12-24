@@ -26,7 +26,7 @@ function sakuraVariant(seed) {
     for (const da of [-0.55, 0.6]) {          // side branches
       const a2 = a + da * (0.8 + r() * 0.5), r2 = rad * (0.75 + r() * 0.35), t2 = top + (r() - 0.3) * 1.3;
       const sx = lx + Math.cos(a2) * r2, sz = lz + Math.sin(a2) * r2;
-      parts.push(taperTube([[mx, my, mz], [lerp(mx, sx, 0.5), lerp(my, t2, 0.7), lerp(mz, sz, 0.5)], [sx, t2, sz]], 0.1, 0.015, BARK, 5, 0.6));
+      parts.push(taperTube([[mx, my, mz], [lerp(mx, sx, 0.5), lerp(my, t2, 0.7), lerp(mz, sz, 0.5)], [sx, t2, sz]], 0.042, 0.01, BARK, 6, 0.7));
       blobs.push([sx, t2, sz, 1.0]);
       puff(sx, t2 + 0.1, sz, 0.85 + r() * 0.45); puff(lerp(mx, sx, 0.55), lerp(my, t2, 0.75) + 0.05, lerp(mz, sz, 0.55), 0.75 + r() * 0.4);
     }
@@ -66,15 +66,13 @@ export function buildSakura(scene) {
     [-96, 84], [-30, 98], [44, 95], [70, 99], [112, 98], [171, -52], [108, -30], [99, -16], [210, 36], [220, 24], [198, -52], [90, 46], [56, 126], [69, 126]]) add(x, z, 0.9 + r() * 0.4);
 
   const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  // limbs are drawn as if a little nearer, so they stay clean dark lines over the blossom instead of being nibbled by it
+  tm.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    { float pull = 1.1 * smoothstep(1.6, 3.2, position.y);
+      vec4 pq = projectionMatrix * vec4(mvPosition.xyz - normalize(mvPosition.xyz) * pull, 1.0);
+      gl_Position.z = pq.z / pq.w * gl_Position.w; }`); };
+  tm.customProgramCacheKey = () => 'sakuraLimb';
   variants.forEach((v, i) => scene.add(instanced(v.trunk, tm, trees[i], { cast: true })));
-  const bm = mottle(new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xff8fb5, emissiveIntensity: 0.12 }), 15, 0.78, 1.12);
-  const bg = blobGeo(1, 0.2, 1.3, noise), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3);
-  for (let i = 0; i < bp.count; i++) {       // deeper rose underneath, pale on top
-    const t = sm(-0.9, 0.7, bp.getY(i)) * (0.8 + 0.2 * noise(bp.getX(i) * 4, bp.getZ(i) * 4));
-    bc[i * 3] = lerp(0.80, 0.97, t); bc[i * 3 + 1] = lerp(0.40, 0.68, t); bc[i * 3 + 2] = lerp(0.54, 0.78, t);
-  }
-  bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); bm.vertexColors = true;
-  scene.add(instanced(bg, bm, blobs, { cast: true, receive: true }));
   // sprays of five-petalled blossom painted once and scattered over the canopy
   const sprayTex = canvasTex(256, 256, (g, w) => {
     const q = W.rng(5);
@@ -86,8 +84,30 @@ export function buildSakura(scene) {
       }
       g.fillStyle = '#d95f8b'; g.beginPath(); g.arc(x, y, s * 0.13, 0, 6.283); g.fill();
     };
-    for (let i = 0; i < 10; i++) { const a = i / 9 * 6.283 + q(), d = i ? 52 + q() * 42 : 0; flower(w / 2 + Math.cos(a) * d, w / 2 + Math.sin(a) * d, 27 + q() * 10, q() * 6.283); }
+    for (let i = 0; i < 10; i++) { const a = i / 9 * 6.283 + q(), d = i ? 50 + q() * 30 : 0; flower(w / 2 + Math.cos(a) * d, w / 2 + Math.sin(a) * d, 26 + q() * 9, q() * 6.283); }
   });
+  const bm = mottle(new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xff8fb5, emissiveIntensity: 0.12 }), 15, 0.78, 1.12);
+  const bg = blobGeo(1, 0.2, 1.3, noise), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3);
+  for (let i = 0; i < bp.count; i++) {       // deeper rose underneath, pale on top
+    const t = sm(-0.9, 0.7, bp.getY(i)) * (0.8 + 0.2 * noise(bp.getX(i) * 4, bp.getZ(i) * 4));
+    bc[i * 3] = lerp(0.80, 0.97, t); bc[i * 3 + 1] = lerp(0.40, 0.68, t); bc[i * 3 + 2] = lerp(0.54, 0.78, t);
+  }
+  bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); bm.vertexColors = true;
+  { // the canopy cores carry the same painted blossom, so nothing smooth shows between the sprays
+    const coreTex = sprayTex.clone(); coreTex.wrapS = coreTex.wrapT = THREE.RepeatWrapping; coreTex.needsUpdate = true;
+    const base = bm.onBeforeCompile;
+    bm.onBeforeCompile = sh => {
+      base(sh); sh.uniforms.uSpray = { value: coreTex };
+      sh.fragmentShader = 'uniform sampler2D uSpray;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 q = vWp * 0.8;
+        vec3 wn = abs(normalize(cross(dFdx(vWp), dFdy(vWp))));          // project along the facet's own axis so the flowers never smear
+        vec2 st = wn.z > wn.x && wn.z > wn.y ? q.xy : (wn.x > wn.y ? q.zy + 0.4 : q.xz + 0.7);
+        vec4 sp = texture2D(uSpray, st), s2 = texture2D(uSpray, st * 1.37 + 0.31); sp = s2.a > sp.a ? s2 : sp;
+        diffuseColor.rgb = mix(diffuseColor.rgb * 0.7, sp.rgb * (0.55 + 0.6 * diffuseColor.rgb), smoothstep(0.35, 0.65, sp.a)); }`);
+    };
+    bm.customProgramCacheKey = () => 'sakuraCore';
+  }
+  scene.add(instanced(bg, bm, blobs, { cast: true, receive: true }));
   const fm = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: sprayTex, alphaTest: 0.5, emissive: 0xff9fc0, emissiveIntensity: 0.18 });
   const petal = new THREE.CircleGeometry(0.08, 6); petal.scale(1, 0.7, 1);
   const card = merged([new THREE.PlaneGeometry(1, 1), new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2)]);

@@ -277,7 +277,7 @@ export function buildRider() {
     if (sbm) {
       W3.wind.set(Math.sin(t * 2.3) * 0.12, 0, -1).applyQuaternion(Q.r).multiplyScalar(1.7 * moving * (0.85 + 0.15 * Math.sin(t * 5.1))).y -= 0.6;
       const gp = W3.wind.length(); W3.wind.multiplyScalar(1 / gp);
-      for (const j of sbm.joints) { if (j.userData === undefined) { j.userData = { g: j.settings.gravityPower }; j.settings.stiffness *= 0.45; } j.settings.gravityDir.copy(W3.wind); j.settings.gravityPower = Math.max(j.userData.g, 0.05) + gp * 0.8; }
+      for (const j of sbm.joints) { if (!/hair/i.test(j.bone.name)) continue; if (j.userData === undefined) { j.userData = { g: j.settings.gravityPower }; j.settings.stiffness *= 0.45; } j.settings.gravityDir.copy(W3.wind); j.settings.gravityPower = Math.max(j.userData.g, 0.05) + gp * 0.8; }
     }
     const em = vrm.expressionManager; if (em) { const b = t % 4.3; em.setValue('blink', b < 0.14 ? Math.sin(b / 0.14 * Math.PI) : 0); }
     root.getWorldPosition(W3.now);

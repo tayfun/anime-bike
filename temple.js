@@ -168,7 +168,7 @@ export function buildTemple(scene) {
 
   // stone lanterns along the approach
   const lg = lanternGeo(), lanterns = [];
-  for (let u = tunnelEnd + 3 / W.LEN; u < t1; u += 6.5 / W.LEN) for (const side of [lanterns.length % 2 ? 1 : -1]) {
+  for (let u = tunnelEnd + 3 / W.LEN; u < t1; u += 6.5 / W.LEN) for (const side of [(u - t0) / (t1 - t0) < 0.585 ? 1 : -1]) {       // always on the far side of the road from the camera
     W.roadPoint(u, side * 2.6, p);
     lanterns.push({ m: mat(p.x, W.height(p.x, p.z) - 0.12, p.z, Math.atan2(...W.roadDir(u)), 0.82) });
   }
