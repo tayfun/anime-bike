@@ -127,12 +127,16 @@ export function buildSky(scene) {
 
 // ---------------------------------------------------------------- sea
 export function buildSea(scene) {
+  // the height of the land along the coast, so the water knows where it laps the shore
+  const SW = 660, SH = 204, sd = new Uint8Array(SW * SH);
+  for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) sd[j * SW + i] = Math.max(0, Math.min(255, (W.height(-330 + i + 0.5, 60 + j + 0.5) + 2) / 5 * 255));
+  const shore = new THREE.DataTexture(sd, SW, SH, THREE.RedFormat); shore.minFilter = shore.magFilter = THREE.LinearFilter; shore.needsUpdate = true;
   const m = new THREE.ShaderMaterial({
-    uniforms: { sunDir: { value: W.SUN }, uTime: U.time, fogColor: FOG.color, fogDensity: FOG.density, islet: { value: [[-150, 255, 1], [165, 285, 1.4], [330, 230, 0.8], [-20, 420, 1.8]].map(([x, z, k]) => new THREE.Vector4(x, z, k, x)) } },
+    uniforms: { tShore: { value: shore }, sunDir: { value: W.SUN }, uTime: U.time, fogColor: FOG.color, fogDensity: FOG.density, islet: { value: [[-150, 255, 1], [165, 285, 1.4], [330, 230, 0.8], [-20, 420, 1.8]].map(([x, z, k]) => new THREE.Vector4(x, z, k, x)) } },
     transparent: true,
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: SKY_GLSL + /* glsl */`
-      varying vec3 vW; uniform vec3 fogColor; uniform float fogDensity; uniform vec4 islet[4];
+      varying vec3 vW; uniform vec3 fogColor; uniform float fogDensity; uniform vec4 islet[4]; uniform sampler2D tShore;
       float wv(vec2 p){ return sin(p.x*0.21 + uTime*0.9)*0.5 + sin(p.y*0.33 - uTime*1.1 + p.x*0.12)*0.35 + vn(p*0.9 + uTime*0.3)*0.6 + vn(p*2.7 - uTime*0.5)*0.25; }
       void main(){
         vec2 p = vW.xz; float dist = distance(cameraPosition, vW);
@@ -144,7 +148,10 @@ export function buildSea(scene) {
         vec3 Rs = normalize(R + vec3(0., 0.22, 0.));
         float sp = p.y + 4.*sin(p.x*0.021) + 2.5*sin(p.x*0.05 + 1.) + 20.*smoothstep(-95., -65., p.x)*(1. - smoothstep(55., 85., p.x));
         float m = smoothstep(120., 160., sp);
-        vec3 water = mix(vec3(0.10, 0.46, 0.50), vec3(0.015, 0.17, 0.36), smoothstep(0.16, 0.6, m));
+        vec3 water = mix(vec3(0.10, 0.46, 0.50), vec3(0.04, 0.21, 0.38), smoothstep(0.16, 0.6, m));
+        vec2 suv = (p - vec2(-330., 60.)) / vec2(660., 204.);
+        float dep = (suv.x > 0. && suv.x < 1. && suv.y > 0. && suv.y < 1.) ? 2. - texture2D(tShore, suv).r * 5. : 2.;          // water depth near the shore
+        water = mix(vec3(0.30, 0.68, 0.62), water, smoothstep(0.0, 1.5, dep));
         vec3 col = mix(water, skyFull(Rs), fres);
         col += vec3(1.0, 0.82, 0.58) * pow(max(dot(R, sunDir), 0.), 220.) * 5.0;
         { vec3 tn = vec3(0.1197, 0., 0.9928), Rr = normalize(R + vec3(0., 0.12, 0.));          // the sea gate mirrored in the water
@@ -152,14 +159,14 @@ export function buildSea(scene) {
           if (tt > 0.) { vec3 hp = vW + Rr * tt; float s = abs(dot(hp.xz - vec2(30., 172.), vec2(0.9928, -0.1197))), y = hp.y;
             float g = max(max(smoothstep(0.75, 0.5, abs(s - 6.63)) * step(y, 10.8), smoothstep(8.2, 7.7, s) * smoothstep(0.5, 0.3, abs(y - 7.8))), max(smoothstep(9.2, 8.7, s) * smoothstep(0.85, 0.6, abs(y - 10.9)), smoothstep(0.6, 0.35, s) * step(8.2, y) * step(y, 10.2)));
             col = mix(col, vec3(0.55, 0.11, 0.07), g * 0.62 * smoothstep(60., 20., tt)); } }
-        float fl = m - 0.165 - 0.02*sin(uTime*0.7 + p.x*0.07);
-        float foam = smoothstep(0.11, 0.0, abs(fl)) * (0.6 + 0.4*vn(p*1.3 + vec2(uTime*0.6, 0.)));
-        foam += smoothstep(0.03, 0.0, abs(fl - 0.10 - 0.03*sin(uTime*0.5 + p.x*0.04))) * vn(p*0.9 - uTime*0.4) * 0.6;
+        float lap = 0.5 + 0.5 * sin(uTime * 1.1 + p.x * 0.21 + vn(p * 0.25) * 5.0);          // waves lapping up the sand
+        float foam = smoothstep(0.30 + 0.22 * lap, 0.05, dep) * (0.6 + 0.4 * vn(p * 1.7 + vec2(uTime * 0.6, 0.)));
+        foam += smoothstep(0.13, 0.0, abs(dep - 0.7 - 0.3 * lap)) * vn(p * 1.1 - uTime * 0.4) * 0.55;
         float rg = min(distance(p, vec2(36.58, 171.21)), distance(p, vec2(23.42, 172.79)));
         foam += smoothstep(2.1, 1.1, rg) * (0.25 + 0.65 * vn(p*3.2 + uTime));
         for (int k = 0; k < 4; k++) { vec4 q = islet[k]; vec2 dq = p - q.xy; float cs = cos(q.w), sn = sin(q.w);
           float dd = length(vec2(dq.x * cs - dq.y * sn, dq.x * sn + dq.y * cs) / (vec2(22., 15.) * q.z)) + 0.05 * vn(p * 0.35);
-          foam += smoothstep(1.3, 1.08, dd) * smoothstep(0.7, 0.95, dd) * (0.35 + 0.65 * vn(p * 1.1 + uTime * 0.5)); }
+          foam += smoothstep(1.42, 1.1, dd) * smoothstep(0.7, 0.95, dd) * (0.35 + 0.65 * vn(p * 1.1 + uTime * 0.5)); }
         col = mix(col, vec3(1.0), clamp(foam, 0., 1.) * 0.85);
         float a = smoothstep(0.125, 0.16, m);
         float fd = fogDensity * 0.7; float f = 1. - exp(-fd*fd*dist*dist);
@@ -249,7 +256,7 @@ export function buildPaddies(scene) {
       void main(){
         float dist = distance(cameraPosition, vW);
         vec2 rip = vec2(sin(vW.x*0.6 + uTime*1.1) + sin(vW.z*0.8 - uTime*0.9 + vW.x*0.3), cos(vW.z*0.7 + uTime*1.3) + sin(vW.x*0.9 + uTime*0.7));
-        vec4 uv = vUv; uv.xy += rip * 0.0016 * uv.w / (1.0 + dist*0.03); uv.xy = clamp(uv.xy, 0.012 * uv.w, 0.988 * uv.w);
+        vec4 uv = vUv; uv.xy += rip * 0.0016 * uv.w / (1.0 + dist*0.03); uv.x = clamp(uv.x, 0.002 * uv.w, 0.998 * uv.w); uv.y = clamp(uv.y, 0.012 * uv.w, 0.998 * uv.w);
         vec3 refl = texture2DProj(tDiffuse, uv).rgb;
         vec3 V = normalize(cameraPosition - vW);
         float fres = 0.22 + 0.78 * pow(1. - max(V.y, 0.), 2.2);
@@ -314,12 +321,23 @@ export function buildPaddies(scene) {
 // ---------------------------------------------------------------- sea furniture: islets, boats, gulls
 export function buildSeaLife(scene) {
   const rock = blobGeo(2, 0.35, 4.2, noise);
-  const rm = new THREE.MeshStandardMaterial({ color: 0x5d5a55, roughness: 1 });
+  const rm = new THREE.MeshStandardMaterial({ color: 0x77726a, roughness: 1 });
+  rm.onBeforeCompile = sh => {          // paler ledges and a dark tide line give the rock some form
+    sh.vertexShader = 'varying vec3 vRk;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRk = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vRk;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= (0.82 + 0.3 * smoothstep(0.35, 0.65, fract(vRk.y * 0.23 + sin(vRk.x * 0.11 + vRk.z * 0.07)))) * mix(0.55, 1.0, smoothstep(0.6, 2.2, vRk.y));'); };
   const gm = new THREE.MeshStandardMaterial({ color: 0x3d7a3c, roughness: 1 });
+  const crown = blobGeo(1, 0.3, 7.7, noise), ir = W.rng(77), gms = [0x3d7a3c, 0x4c8a40, 0x2f6b3a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
   for (const [x, z, s] of [[-150, 255, 1], [165, 285, 1.4], [330, 230, 0.8], [-20, 420, 1.8]]) {
     const a = new THREE.Mesh(rock, rm); a.position.set(x, 1, z); a.scale.set(22 * s, 11 * s, 15 * s); a.rotation.y = x;
-    const b = new THREE.Mesh(rock, gm); b.position.set(x + 2, 8 * s, z); b.scale.set(15 * s, 6 * s, 10 * s); b.rotation.y = z;
-    scene.add(a, b);
+    const cs = Math.cos(x), sn = Math.sin(x), on = (u, v, k) => [x + 22 * s * u * cs + 15 * s * v * sn, k, z - 22 * s * u * sn + 15 * s * v * cs];
+    scene.add(a);
+    for (let i = 0; i < 11; i++) {          // a wooded crown of separate trees instead of one green cap
+      const u = (ir() - 0.5) * 1.1, v = (ir() - 0.5) * 1.1, k = 1 + 11 * s * Math.sqrt(Math.max(0.2, 1 - u * u - v * v)) * 0.92, c = new THREE.Mesh(crown, gms[i % 3]), q = (3.2 + ir() * 2.4) * s;
+      c.position.set(...on(u, v, k + q * 0.25)); c.scale.set(q, q * 0.8, q); c.rotation.y = ir() * 6; scene.add(c);
+    }
+    for (const [u, v, q] of [[1.15, 0.3, 0.28], [-1.1, -0.5, 0.2], [0.6, 1.2, 0.16]]) {          // outlying stacks
+      const c = new THREE.Mesh(rock, rm); c.position.set(...on(u, v, 0)); c.scale.set(22 * s * q, 16 * s * q, 15 * s * q); c.rotation.y = z + u; scene.add(c);
+    }
   }
   const boats = [];
   const hull = merged([part(box(1.6, 0.7, 5), 0x7a4a2c, mat(0, 0.2, 0)), part(box(0.12, 6, 0.12), 0x5a3a22, mat(0, 3.2, 0.2))]);

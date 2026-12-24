@@ -109,7 +109,7 @@ const SHOTS = [
   [ // torii tunnel and temple (riding south)
     R(0.00, 0.22, [5, 0.3, 1.6], [10, 0, 2.6], 48, [4.4, -0.3, 1.5]),
     R(0.22, 0.38, [-7, 0.5, 2.5], [0, 0, 1.25], 40, [-6, -0.5, 2.3]),
-    R(0.38, 0.58, [-2, -10, 1.5], [1, 14, 5.0], 40, [-4, -10, 1.5]),
+    R(0.38, 0.58, [-2, -7.5, 1.3], [1, 14, 4.6], 46, [-4, -7.5, 1.3]),
     R(0.58, 0.77, [-1.0, 6, 1.0], [1, -16, 7.2], 58, [-3, 5.7, 1.0]),
     R(0.77, 1.00, [22, -4, 13], [34, 8, 0], 46, [16, -2, 10]),
   ],
@@ -117,8 +117,9 @@ const SHOTS = [
     R(0.00, 0.14, [7, -1.5, 2.5], [22, 5, 2], 44, [6.5, -0.5, 2.3]),
     R(0.14, 0.30, [-3, -6.5, 1.5], [0.5, 8, 1.2], 42, [-1, -7, 1.5]),
     R(0.30, 0.44, [-5.5, -3.2, 2.1], [-1, 5, 0.6], 42, [-4.5, -3.8, 2.1]),
-    R(0.44, 0.52, [-1.0, 6.2, 1.0], [0.5, -40, 8.6], 42, [-2.2, 6.6, 1.0]),
-    R(0.52, 0.66, [5, -5.5, 2.6], [2.5, 9, 0.2], 44, [1, -6, 2.4]),
+    R(0.44, 0.50, [-1.0, 6.2, 1.0], [0.5, -40, 8.6], 42, [-2.2, 6.6, 1.0]),
+    R(0.50, 0.56, [-2, 19, -1.4], [0, -40, 6.0], 40, [-4, 19, -1.4]),          // from low over the water: sea, shore, rider, Fuji
+    R(0.56, 0.66, [5, -5.5, 2.6], [2.5, 9, 0.2], 44, [1, -6, 2.4]),
     F(0.66, 0.80, 0.74, -4, 1.0, 24),
     R(0.80, 1.00, [9, -3, 3.2], [26, 0, 3.5], 44, [7.5, -1, 2.6]),
   ],
@@ -132,7 +133,7 @@ function findShot(u) {
 const groundAt = (x, z) => Math.max(W.height(x, z), W.paddyMask(x, z) > 0.5 ? W.WATER_Y : 0, 0);
 
 // ---- UI
-const PLACES = [['田んぼ', 'Rice paddies'], ['桜並木', 'Cherry blossom avenue'], ['竹林', 'Bamboo grove'], ['鳥居と寺', 'Torii path and temple'], ['海辺の道', 'Coast road']];
+const PLACES = [['田んぼ', 'Rice paddies'], ['桜並木', 'Cherry blossom avenue'], ['竹林', 'Bamboo grove'], ['鳥居と寺', 'Torii path and temple'], ['海辺の道', 'Coast road'], ['花畑と富士', 'Flower fields and Fuji']];
 const el = id => document.getElementById(id);
 let paused = false, mode = 'film', speed = 6.4, lastPlace = -1;
 const orbit = { az: 2.5, el: 0.22, dist: 7, drag: null };
@@ -196,7 +197,8 @@ function step(dt) {
       camPos.copy(P).addScaledVector(fwd, -b).addScaledVector(right, sd); camPos.y += up;
       camLook.copy(P).addScaledVector(fwd, s.look[0]).addScaledVector(right, s.look[1]); camLook.y += s.look[2];
     }
-    if (sh.k !== lastPlace) { lastPlace = sh.k; el('jp').textContent = PLACES[sh.k][0]; el('en').textContent = PLACES[sh.k][1]; el('place').classList.remove('show'); void el('place').offsetWidth; el('place').classList.add('show'); }
+    const pk = sh.k === 4 && u > 0.834 && u < 0.8765 ? 5 : sh.k;
+    if (pk !== lastPlace) { lastPlace = pk; el('jp').textContent = PLACES[pk][0]; el('en').textContent = PLACES[pk][1]; el('place').classList.remove('show'); void el('place').offsetWidth; el('place').classList.add('show'); }
   }
   camPos.y = Math.max(camPos.y, groundAt(camPos.x, camPos.z) + 0.45);
   camera.position.copy(camPos); camera.lookAt(camLook);

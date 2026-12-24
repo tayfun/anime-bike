@@ -210,7 +210,7 @@ export function buildRider() {
       const v = (await loader.loadAsync(CDN).catch(() => loader.loadAsync(new URL('./girl.glb', import.meta.url).href))).userData.vrm;
       VRMUtils.rotateVRM0(v);
       v.scene.scale.setScalar(S); root.add(v.scene); root.updateMatrixWorld(true);
-      v.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m.isOutline) m.visible = false; else if (m.color && !mats.includes(m)) { if (/Tops/.test(m.name)) m.color.setRGB(0.78, 0.1, 0.13); m.userData.c0 = m.color.clone(); if (/Tops/.test(m.name) && m.shadeColorFactor) m.shadeColorFactor.setRGB(0.45, 0.04, 0.09); if (m.shadeColorFactor) m.userData.s0 = m.shadeColorFactor.clone(); if (m.parametricRimColorFactor) m.parametricRimColorFactor.multiplyScalar(0.3); mats.push(m); } } });
+      v.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m.isOutline) m.visible = false; else if (m.color && !mats.includes(m)) { if (/Tops/.test(m.name)) m.color.setRGB(0.78, 0.1, 0.13); m.userData.c0 = m.color.clone(); if (/Tops/.test(m.name) && m.shadeColorFactor) m.shadeColorFactor.setRGB(0.45, 0.04, 0.09); if (m.shadeColorFactor) m.userData.s0 = m.shadeColorFactor.clone().multiplyScalar(0.5); if (m.parametricRimColorFactor) m.parametricRimColorFactor.multiplyScalar(0.3); mats.push(m); } } });
       // the shorts sit a hair's breadth under the shirt hem when seated: draw them slightly deeper so the shirt always wins
       for (const m of mats) if (/Bottoms|Body_00_SKIN/.test(m.name) && m.vertexShader?.includes('#include <project_vertex>')) {
         m.vertexShader = m.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz + normalize(mvPosition.xyz) * 0.03 * step(position.y, 1.1), 1.0);'); m.needsUpdate = true;
@@ -277,7 +277,7 @@ export function buildRider() {
     if (sbm) {
       W3.wind.set(Math.sin(t * 2.3) * 0.12, 0, -1).applyQuaternion(Q.r).multiplyScalar(2.3 * moving * (0.85 + 0.15 * Math.sin(t * 5.1))).y -= 0.45;
       const gp = W3.wind.length(); W3.wind.multiplyScalar(1 / gp);
-      for (const j of sbm.joints) { if (!/hair/i.test(j.bone.name)) continue; if (j.userData === undefined) { j.userData = { g: j.settings.gravityPower }; j.settings.stiffness *= 0.45; } j.settings.gravityDir.copy(W3.wind); j.settings.gravityPower = Math.max(j.userData.g, 0.05) + gp * 0.8; }
+      for (const j of sbm.joints) { if (!/hair/i.test(j.bone.name)) continue; if (j.userData === undefined) { j.userData = { g: j.settings.gravityPower }; j.settings.stiffness *= 0.3; } j.settings.gravityDir.copy(W3.wind); j.settings.gravityPower = Math.max(j.userData.g, 0.05) + gp * 1.5; }
     }
     const em = vrm.expressionManager; if (em) { const b = t % 4.3; em.setValue('blink', b < 0.14 ? Math.sin(b / 0.14 * Math.PI) : 0); }
     root.getWorldPosition(W3.now);

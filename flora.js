@@ -35,8 +35,8 @@ function leafy(material) {
         vec4 sp = texture2D(uLeaf, st), s2 = texture2D(uLeaf, st * 1.31 + 0.31), s3 = texture2D(uLeaf, st * 0.77 + 0.63);
         sp = s2.a > sp.a ? s2 : sp; sp = s3.a > sp.a ? s3 : sp;
         float lf = smoothstep(0.4, 0.6, sp.a);
-        if (lf < 0.5 && abs(dot(vn, normalize(vViewPosition))) < 0.36) discard;          // leaves break up the outline; the body of the crown stays solid
-        diffuseColor.rgb *= mix(0.6, 0.7 + 0.46 * sp.r, lf); }`);
+        if (lf < 0.5 && abs(dot(vn, normalize(vViewPosition))) < 0.24) discard;          // leaves break up the outline; the body of the crown stays solid
+        diffuseColor.rgb *= mix(0.72, 0.8 + 0.3 * sp.r, lf); }`);
   };
   material.customProgramCacheKey = () => 'leafy2';
   return material;

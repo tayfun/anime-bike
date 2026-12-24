@@ -51,7 +51,16 @@ function hallGeo() {
   p.push(part(box(26, 1.4, 17), 0xbdb7a8, mat(0, 0.7, 0)));
   for (let i = 0; i < 4; i++) p.push(part(box(9, 0.35, 1.0), 0xcbc5b6, mat(0, 1.22 - i * 0.35, 8.9 + i * 0.9)));
   p.push(part(box(19, 4.8, 11), CREAM, mat(0, 3.8, -0.5)));
-  p.push(part(box(19.06, 0.55, 11.06), 0xb3a58c, mat(0, 5.93, -0.5)), part(box(19.04, 0.6, 11.04), 0xcdbfa4, mat(0, 5.4, -0.5)));          // the deep eaves shade the top of the walls
+  p.push(part(box(19.12, 0.5, 11.12), 0x8f826c, mat(0, 5.95, -0.5)), part(box(19.09, 0.5, 11.09), 0xab9e86, mat(0, 5.47, -0.5)), part(box(19.06, 0.5, 11.06), 0xc8baa0, mat(0, 5.0, -0.5)));
+  p.push(part(box(19.1, 0.95, 11.1), 0x7a5a44, mat(0, 1.92, -0.5)), part(box(19.14, 0.1, 11.14), 0x4a3526, mat(0, 2.42, -0.5)));          // timber dado
+  for (let x = -2.25; x <= 2.26; x += 0.75) p.push(part(box(0.07, 3.6, 0.34), 0x3a281c, mat(x, 3.3, 5.06)));                             // plank doors with a frame and studs
+  p.push(part(box(5.9, 0.3, 0.42), RED, mat(0, 5.3, 5.06)), part(box(0.3, 3.9, 0.42), RED, mat(-2.85, 3.35, 5.06)), part(box(0.3, 3.9, 0.42), RED, mat(2.85, 3.35, 5.06)));
+  for (const x of [-1.9, -1.1, -0.35, 0.35, 1.1, 1.9]) for (const y of [2.3, 4.3]) p.push(part(box(0.12, 0.12, 0.4), GOLD, mat(x, y, 5.08)));
+  p.push(part(box(2.4, 0.95, 1.1), 0x5a3f2a, mat(0, 1.88, 7.7)), part(box(2.5, 0.1, 1.2), 0x3a281c, mat(0, 2.38, 7.7)));          // offering box
+  for (let x = -0.9; x <= 0.91; x += 0.3) p.push(part(box(0.08, 0.06, 1.0), 0x3a281c, mat(x, 2.44, 7.7)));
+  p.push(part(cyl(0.95, 0.6, 0.9, 12), 0x4f5d52, mat(3.6, 1.15, 16)), part(cyl(0.5, 0.75, 0.7, 12), 0x4f5d52, mat(3.6, 0.35, 16)), part(cyl(0.86, 0.86, 0.08, 12), 0xd9d4c8, mat(3.6, 1.6, 16)));          // incense urn
+  for (const sx of [-1, 1]) { p.push(part(cyl(0.05, 0.05, 5.4, 6), 0x4a3526, mat(sx * 5.6, 2.7, 13.4)), part(box(0.85, 3.6, 0.04), sx > 0 ? 0x5b3a8c : RED, mat(sx * 5.6 + 0.47, 3.4, 13.4)), part(box(0.85, 0.5, 0.05), 0xf4f0e6, mat(sx * 5.6 + 0.47, 4.6, 13.4)));          // banners
+    for (let z = 12.4; z < 22.4; z += 1.0) p.push(part(box(0.28, 0.2, 0.92), 0x9a948a, mat(sx * 2.35, 0.1, z + 0.46))); }          // kerbs along the path          // the deep eaves shade the top of the walls
   for (let i = 0; i < 10; i++) for (const x of [-1.45, 0, 1.45]) p.push(part(box(1.36, 0.14, 0.92), [0xb5ae9f, 0xa8a294, 0xc2bcae][(i + Math.round(x)) % 3 < 0 ? 0 : (i + Math.round(Math.abs(x))) % 3], mat(x + (i % 2 ? 0.2 : -0.2), 0.09, 12.6 + i * 1.0)));          // flagstone approach
   p.push(part(box(5.4, 3.8, 0.3), WOOD, mat(0, 3.3, 5.05)));
   for (const x of [-7, 7]) { p.push(part(box(3.4, 2.4, 0.3), 0x3f6b55, mat(x, 3.9, 5.05))); for (let j = -4; j <= 4; j++) p.push(part(box(0.08, 2.4, 0.36), 0x2c4a3b, mat(x + j * 0.36, 3.9, 5.05))); }
@@ -215,6 +224,7 @@ export function buildTemple(scene) {
   { const i = W.info(pag.x, pag.z), q = W.roadPoint(i.u, 0, new THREE.Vector3());        // square on to the road
     mk(pagodaGeo(), pag.x, pag.h - 0.05, pag.z, Math.atan2(q.x - pag.x, q.z - pag.z), 1.05); }
   mk(burnerGeo(), hall.x + 21, hall.h - 0.1, hall.z + 2.5, 0.12);
+  { const ry = Math.PI / 2 + 0.12, cs = Math.cos(ry), sn = Math.sin(ry); for (const lz of [14.5, 19.5]) for (const lx of [-3.4, 3.4]) mk(lg, hall.x + lx * cs + lz * sn, hall.h, hall.z - lx * sn + lz * cs, 0, 1.0); }          // lanterns line the flagstone path
   // lantern pairs by the hall steps
   for (const dz of [-9.5, 9.5]) mk(lg, hall.x + 15, hall.h, hall.z + dz + 1.5, 0, 1.3);
 
