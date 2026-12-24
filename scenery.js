@@ -16,13 +16,14 @@ function terrainColor(x, z, h, out) {
   out.lerp(C2.set(0x3f7a3a), sm(9, 26, h) * 0.8);
   out.lerp(C2.set(0x58766a), sm(45, 120, h));
   const sp = W.shoreParam(x, z);
-  out.lerp(C2.set(0xe9d7a6), sm(2.6, 1.5, h) * sm(112, 124, sp));           // beach
+  out.lerp(C2.set(0xe9d7a6), Math.max(sm(2.6, 1.5, h) * sm(112, 124, sp), sm(116.5, 120, sp) * sm(4.6, 3.6, h) * (i.d < 70 ? sm(0.5, 2.5, i.side * i.d) : 1)));           // beach
+  out.lerp(C2.set(0xc7b48c), sm(0.9, 0.3, h) * sm(116, 120, sp));
   out.lerp(C2.set(0xb9a57e), sm(0.6, -1.5, h));
   const pm = W.paddyMask(x, z);
   out.lerp(C2.set(0x5b4a2e), pm * sm(1.45, 1.15, h));                       // paddy mud
   if (i.d < 40) {
     if (W.inZone(i.u, W.ZONES.bamboo, 0.006)) out.lerp(C2.set(0x8d7b4a), sm(34, 20, i.d) * (0.75 + 0.25 * n2));
-    if (W.inZone(i.u, W.ZONES.sakura, 0.004)) out.lerp(C2.set(0xf2bfd0), sm(9, 2, i.d) * 0.45 * (0.5 + n2));
+    if (W.inZone(i.u, W.ZONES.sakura, 0.004)) out.lerp(C2.set(0xf2bfd0), sm(9, 2, i.d) * 0.1 * (0.5 + n2));
     out.lerp(C2.set(0xa9966c), sm(3.2, 1.6, i.d) * 0.6);                    // worn verge
   }
   for (const p of W.PADS) {
@@ -68,7 +69,7 @@ export function buildTerrain(scene) {
 // ---------------------------------------------------------------- road
 export function buildRoad(scene) {
   const n = 1400, pos = [], uv = [], col = [], idx = [];
-  const p = new THREE.Vector3(), stone = new THREE.Color(0xc9c3b4), dirt = new THREE.Color(0xd9c49a), tar = new THREE.Color(0xb8b2a8);
+  const p = new THREE.Vector3(), stone = new THREE.Color(0xd8cdb4), dirt = new THREE.Color(0xd9c49a), tar = new THREE.Color(0xb8b2a8);
   for (let i = 0; i <= n; i++) {
     const u = i / n, [tx, tz] = W.roadDir(u);
     W.roadPoint(u, 0, p);
@@ -237,7 +238,7 @@ export function buildPaddies(scene) {
       void main(){
         float dist = distance(cameraPosition, vW);
         vec2 rip = vec2(sin(vW.x*0.6 + uTime*1.1) + sin(vW.z*0.8 - uTime*0.9 + vW.x*0.3), cos(vW.z*0.7 + uTime*1.3) + sin(vW.x*0.9 + uTime*0.7));
-        vec4 uv = vUv; uv.xy += rip * 0.0016 * uv.w / (1.0 + dist*0.03);
+        vec4 uv = vUv; uv.xy += rip * 0.0016 * uv.w / (1.0 + dist*0.03); uv.xy = clamp(uv.xy, 0.003 * uv.w, 0.997 * uv.w);
         vec3 refl = texture2DProj(tDiffuse, uv).rgb;
         vec3 V = normalize(cameraPosition - vW);
         float fres = 0.22 + 0.78 * pow(1. - max(V.y, 0.), 2.2);
@@ -284,9 +285,9 @@ export function buildPaddies(scene) {
   // egrets wading in the fields
   const egret = merged([
     part(new THREE.SphereGeometry(0.16, 10, 8), 0xffffff, mat(0, 0.62, 0, 0, 1, 0.75, 1.7)),
-    part(new THREE.CylinderGeometry(0.03, 0.045, 0.42, 6), 0xffffff, mat(0, 0.86, 0.2, 0, 1, 1, 1, 0.35)),
-    part(new THREE.SphereGeometry(0.055, 8, 6), 0xffffff, mat(0, 1.07, 0.29, 0, 1, 1, 1.3)),
-    part(new THREE.ConeGeometry(0.02, 0.16, 5), 0xf2b632, mat(0, 1.06, 0.42, 0, 1, 1, 1, Math.PI / 2)),
+    part(new THREE.CylinderGeometry(0.035, 0.06, 0.52, 6), 0xffffff, mat(0, 0.9, 0.23, 0, 1, 1, 1, 0.38)),
+    part(new THREE.SphereGeometry(0.075, 8, 6), 0xffffff, mat(0, 1.17, 0.34, 0, 1, 1, 1.35)),
+    part(new THREE.ConeGeometry(0.028, 0.26, 5), 0xf2a012, mat(0, 1.16, 0.55, 0, 1, 1, 1, Math.PI / 2)),
     part(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 4), 0x33302c, mat(0.05, 0.28, 0)), part(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 4), 0x33302c, mat(-0.05, 0.28, 0.06)),
   ]);
   const birds = [];

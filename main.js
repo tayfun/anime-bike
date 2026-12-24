@@ -31,8 +31,8 @@ const sun = new THREE.DirectionalLight(0xffdcae, 3.5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 320 });
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.07; sun.shadow.radius = 1.3; sun.shadow.blurSamples = 16;
-const hemi = new THREE.HemisphereLight(0xe2e6f2, 0xb09a68, 1.35);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.07; sun.shadow.radius = 1.3; sun.shadow.blurSamples = 16; sun.shadow.intensity = 0.84;
+const hemi = new THREE.HemisphereLight(0xe8ead9, 0xb09a68, 1.35);
 scene.add(sun, sun.target, hemi);
 
 // ---- world

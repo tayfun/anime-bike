@@ -33,14 +33,16 @@ function toriiGeo() {
   ]);
 }
 
-function lanternGeo() {
+function lanternGeo() {          // hexagonal stone lantern with lit paper windows
+  const hex = (r0, r1, h) => cyl(r0, r1, h, 6), CAP = 0x8d897f;
   return merged([
-    part(box(0.55, 0.22, 0.55), STONE, mat(0, 0.11, 0)),
-    part(cyl(0.1, 0.13, 0.95, 8), STONE, mat(0, 0.68, 0)),
-    part(box(0.5, 0.1, 0.5), STONE, mat(0, 1.2, 0)),
-    part(box(0.34, 0.3, 0.34), 0xfff0b8, mat(0, 1.4, 0)),
-    part(new THREE.ConeGeometry(0.46, 0.32, 4), 0x8d897f, mat(0, 1.71, 0, Math.PI / 4)),
-    part(new THREE.SphereGeometry(0.08, 8, 6), STONE, mat(0, 1.9, 0)),
+    part(hex(0.34, 0.4, 0.16), STONE, mat(0, 0.08, 0)), part(hex(0.22, 0.3, 0.14), STONE, mat(0, 0.23, 0)),
+    part(cyl(0.1, 0.13, 0.85, 8), STONE, mat(0, 0.72, 0)),
+    part(hex(0.31, 0.15, 0.15), STONE, mat(0, 1.2, 0)),
+    part(hex(0.2, 0.2, 0.34), STONE, mat(0, 1.44, 0)),
+    part(box(0.15, 0.2, 0.37), 0xffe9a8, mat(0, 1.44, 0)), part(box(0.37, 0.2, 0.15), 0xffe9a8, mat(0, 1.44, 0)),
+    part(hex(0.47, 0.49, 0.05), CAP, mat(0, 1.63, 0)), part(new THREE.ConeGeometry(0.47, 0.26, 6), CAP, mat(0, 1.78, 0)),
+    part(cyl(0.03, 0.05, 0.08, 6), STONE, mat(0, 1.92, 0)), part(new THREE.SphereGeometry(0.07, 8, 6), STONE, mat(0, 1.99, 0)),
   ]);
 }
 
@@ -51,7 +53,7 @@ function hallGeo() {
   p.push(part(box(19, 4.8, 11), CREAM, mat(0, 3.8, -0.5)));
   p.push(part(box(5.4, 3.8, 0.3), WOOD, mat(0, 3.3, 5.05)));
   for (const x of [-7, 7]) { p.push(part(box(3.4, 2.4, 0.3), 0x3f6b55, mat(x, 3.9, 5.05))); for (let j = -4; j <= 4; j++) p.push(part(box(0.08, 2.4, 0.36), 0x2c4a3b, mat(x + j * 0.36, 3.9, 5.05))); }
-  for (let i = 1; i < 4; i++) { const ry = i * Math.PI / 2, L = i % 2 ? 16.6 : 24.6; for (const yy of [1.95, 2.3]) p.push(part(box(L, 0.08, 0.08), RED, mat(Math.sin(ry) * (i % 2 ? 12.3 : 8.3), yy, Math.cos(ry) * (i % 2 ? 12.3 : 8.3), ry + Math.PI / 2 * 0))); }
+  for (let i = 1; i < 4; i++) { const ry = i * Math.PI / 2, L = i % 2 ? 16.6 : 24.6; for (const yy of [1.95, 2.3]) p.push(part(box(L, 0.11, 0.11), RED, mat(Math.sin(ry) * (i % 2 ? 12.3 : 8.3), yy, Math.cos(ry) * (i % 2 ? 12.3 : 8.3), ry + Math.PI / 2 * 0))); }
   for (const x of [-11, -6.6, -2.2, 2.2, 6.6, 11]) for (const z of [-7, 7]) p.push(part(cyl(0.34, 0.36, 5.2, 10), RED, mat(x, 4.0, z)));
   for (const z of [-2.3, 2.3]) for (const x of [-11, 11]) p.push(part(cyl(0.34, 0.36, 5.2, 10), RED, mat(x, 4.0, z)));
   p.push(part(box(23.4, 0.55, 15.4), RED, mat(0, 6.75, 0)));
@@ -69,10 +71,13 @@ function hallGeo() {
   p.push(part(box(11.6, 0.5, 0.7), DARK, mat(0, 15.45, 0)));
   p.push(part(box(21.6, 0.9, 0.12), 0x5b3a8c, mat(0, 6.0, 7.2)), part(box(21.6, 0.14, 0.14), 0xf4f0e6, mat(0, 5.75, 7.2)));
   for (const x of [-8.6, -4.3, 0, 4.3, 8.6]) p.push(part(new THREE.CircleGeometry(0.26, 12), 0xf4f0e6, mat(x, 6.08, 7.27)));
-  for (const sx of [-1, 1]) { for (const yy of [1.95, 2.3]) p.push(part(box(7.6, 0.08, 0.08), RED, mat(sx * 8.5, yy, 8.3))); p.push(part(box(19.2, 0.22, 0.14), 0x4a3526, mat(0, 5.2, 5.06))); }
+  for (const sx of [-1, 1]) { for (const yy of [1.95, 2.3]) p.push(part(box(7.6, 0.11, 0.11), RED, mat(sx * 8.5, yy, 8.3))); p.push(part(box(19.2, 0.22, 0.14), 0x4a3526, mat(0, 5.2, 5.06))); }
   p.push(part(cyl(0.05, 0.05, 2.6, 6), 0xd8c9a0, mat(0, 5.0, 7.6)), part(cyl(0.3, 0.22, 0.4, 10), GOLD, mat(0, 6.4, 7.6)));
   for (const x of [-5.8, 5.8]) p.push(part(new THREE.ConeGeometry(0.42, 1.5, 6), GOLD, mat(x, 16.1, 0, 0, 1, 1, 1, 0, x > 0 ? -0.35 : 0.35)));
-  for (let x = -10; x <= 10; x += 4) if (Math.abs(x) > 3) p.push(part(box(0.1, 3.6, 0.34), 0x8a6a4a, mat(x, 3.8, 5.02)), part(box(3.6, 0.1, 0.34), 0x8a6a4a, mat(x, 3.2, 5.02)));
+  for (const sx of [-1, 1]) { for (const x of [3.3, 9.3]) p.push(part(box(0.2, 4.6, 0.34), 0x6b4a34, mat(sx * x, 3.75, 5.02))); p.push(part(box(6.0, 0.16, 0.34), 0x6b4a34, mat(sx * 6.3, 2.45, 5.02))); }
+  for (let x = 5.3; x <= 12.31; x += 1.4) for (const sx of [-1, 1]) for (const z of [8.3, -8.3]) p.push(part(box(0.13, 0.92, 0.13), RED, mat(sx * x, 1.95, z)));          // railing posts
+  for (let x = -4.2; x <= 4.21; x += 1.4) p.push(part(box(0.13, 0.92, 0.13), RED, mat(x, 1.95, -8.3)));
+  for (let z = -6.9; z <= 6.91; z += 1.38) for (const sx of [-1, 1]) p.push(part(box(0.13, 0.92, 0.13), RED, mat(sx * 12.3, 1.95, z)));
   return merged(p);
 }
 
@@ -130,7 +135,7 @@ function pagodaGeo() {
 // purification pavilion: a stone water basin under a small tiled roof on four posts
 function burnerGeo() {
   const p = [], S = 0x8f8a80;
-  p.push(part(box(4.0, 0.16, 4.0), 0xa9a396, mat(0, 0.08, 0)));
+  p.push(part(box(4.0, 2.2, 4.0), 0xa9a396, mat(0, -0.94, 0)));
   p.push(part(box(1.9, 0.62, 1.1), S, mat(0, 0.6, 0)), part(box(0.5, 0.3, 0.9), 0x7b766d, mat(-0.55, 0.3, 0)), part(box(0.5, 0.3, 0.9), 0x7b766d, mat(0.55, 0.3, 0)));
   p.push(part(box(1.62, 0.05, 0.82), 0x5aa9c9, mat(0, 0.9, 0)));                                  // water
   for (const x of [-0.45, 0.2]) p.push(part(cyl(0.012, 0.012, 0.75, 5), 0xd8c9a0, mat(x, 0.96, 0.1, 0.4, 1, 1, 1, 0, Math.PI / 2 - 0.1)), part(cyl(0.05, 0.04, 0.07, 8), 0xd8c9a0, mat(x + 0.33, 0.95, -0.04)));   // ladles
@@ -195,6 +200,7 @@ export function buildTemple(scene) {
   const lg = lanternGeo(), lanterns = [];
   for (let u = tunnelEnd + 3 / W.LEN; u < t1; u += 6.5 / W.LEN) for (const side of [(u - t0) / (t1 - t0) < 0.585 ? 1 : -1]) {       // always on the far side of the road from the camera
     W.roadPoint(u, side * 2.6, p);
+    if (Math.hypot(p.x - W.PADS[0].x - 21, p.z - W.PADS[0].z - 2.5) < 5.5) continue;          // leave the water pavilion clear
     lanterns.push({ m: mat(p.x, W.height(p.x, p.z) - 0.12, p.z, Math.atan2(...W.roadDir(u)), 0.82) });
   }
   scene.add(instanced(lg, m, lanterns, { cast: true, receive: true }));

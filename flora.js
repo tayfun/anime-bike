@@ -10,10 +10,10 @@ const col = (h, s, l) => new THREE.Color().setHSL(h, s, l);
 
 // ---------------------------------------------------------------- cherry trees
 function sakuraVariant(seed) {
-  const r = W.rng(seed), parts = [], blobs = [], BARK = 0x3d2b27;
+  const r = W.rng(seed), parts = [], blobs = [], BARK = 0x4d3730;
   const lx = (r() - 0.5) * 0.9, lz = (r() - 0.5) * 0.9, sy = 2.3 + r() * 0.5;
-  parts.push(taperTube([[0, -0.4, 0], [lx * 0.5 + 0.12, 0.8, lz * 0.1], [lx * 0.6, 1.6, lz * 0.9 - 0.1], [lx, sy, lz]], 0.56, 0.3, BARK, 10));
-  parts.push(part(new THREE.SphereGeometry(0.36, 10, 8), BARK, mat(lx, sy - 0.02, lz, 0, 1, 0.9, 1)));      // knuckle where the limbs fork
+  parts.push(taperTube([[0, -0.4, 0], [lx * 0.5 + 0.12, 0.8, lz * 0.1], [lx * 0.6, 1.6, lz * 0.9 - 0.1], [lx, sy, lz]], 0.46, 0.26, BARK, 10));
+  parts.push(part(new THREE.SphereGeometry(0.31, 10, 8), BARK, mat(lx, sy - 0.02, lz, 0, 1, 0.9, 1)));      // knuckle where the limbs fork
   const puff = (x, y, z, s) => { blobs.push([x + (r() - 0.5) * 0.5, y + (r() - 0.5) * 0.4, z + (r() - 0.5) * 0.5, s * 0.68]); for (let k = 0; k < 3; k++) blobs.push([x + (r() - 0.5) * 1.8, y + (r() - 0.35) * 1.1, z + (r() - 0.5) * 1.8, s * (0.36 + r() * 0.16)]); };
   const nb = 5 + (r() * 2 | 0);
   for (let i = 0; i < nb; i++) {
@@ -26,7 +26,6 @@ function sakuraVariant(seed) {
     for (const da of [-0.55, 0.6]) {          // side branches
       const a2 = a + da * (0.8 + r() * 0.5), r2 = rad * (0.75 + r() * 0.35), t2 = top + (r() - 0.3) * 1.3;
       const sx = lx + Math.cos(a2) * r2, sz = lz + Math.sin(a2) * r2;
-      parts.push(taperTube([[mx, my, mz], [lerp(mx, sx, 0.5), lerp(my, t2, 0.7), lerp(mz, sz, 0.5)], [sx, t2, sz]], 0.042, 0.01, BARK, 6, 0.7));
       blobs.push([sx, t2, sz, 1.0]);
       puff(sx, t2 + 0.1, sz, 0.85 + r() * 0.45); puff(lerp(mx, sx, 0.55), lerp(my, t2, 0.75) + 0.05, lerp(mz, sz, 0.55), 0.75 + r() * 0.4);
     }
@@ -68,7 +67,7 @@ export function buildSakura(scene) {
   const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   // limbs are drawn as if a little nearer, so they stay clean dark lines over the blossom instead of being nibbled by it
   tm.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-    { float pull = 1.1 * smoothstep(1.6, 3.2, position.y);
+    { float pull = 1.1 * smoothstep(1.6, 3.0, position.y);
       vec4 pq = projectionMatrix * vec4(mvPosition.xyz - normalize(mvPosition.xyz) * pull, 1.0);
       gl_Position.z = pq.z / pq.w * gl_Position.w; }`); };
   tm.customProgramCacheKey = () => 'sakuraLimb';
@@ -99,12 +98,15 @@ export function buildSakura(scene) {
     bm.onBeforeCompile = sh => {
       base(sh); sh.uniforms.uSpray = { value: coreTex };
       sh.fragmentShader = 'uniform sampler2D uSpray;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec3 q = vWp * 0.8;
-        vec3 wn = abs(normalize(cross(dFdx(vWp), dFdy(vWp))));          // project along the facet's own axis so the flowers never smear
+      { vec3 q = vWp * 0.8;                                             // each core is an open shell of flowers, never a solid ball
+        vec3 wn = abs(inverseTransformDirection(normalize(vNormal), viewMatrix));
         vec2 st = wn.z > wn.x && wn.z > wn.y ? q.xy : (wn.x > wn.y ? q.zy + 0.4 : q.xz + 0.7);
-        vec4 sp = texture2D(uSpray, st), s2 = texture2D(uSpray, st * 1.37 + 0.31); sp = s2.a > sp.a ? s2 : sp;
-        diffuseColor.rgb = mix(diffuseColor.rgb * 0.7, sp.rgb * (0.55 + 0.6 * diffuseColor.rgb), smoothstep(0.35, 0.65, sp.a)); }`);
+        vec4 sp = texture2D(uSpray, st), s2 = texture2D(uSpray, st * 1.37 + 0.31), s3 = texture2D(uSpray, st * 0.73 + 0.63);
+        sp = s2.a > sp.a ? s2 : sp; sp = s3.a > sp.a ? s3 : sp;
+        if (sp.a < 0.5) discard;
+        diffuseColor.rgb = sp.rgb * (0.55 + 0.6 * diffuseColor.rgb) * (gl_FrontFacing ? 1.0 : 0.74); }`);
     };
+    bm.side = THREE.DoubleSide;
     bm.customProgramCacheKey = () => 'sakuraCore';
   }
   scene.add(instanced(bg, bm, blobs, { cast: true, receive: true }));
@@ -284,17 +286,22 @@ export function buildPines(scene) {
 export function buildForest(scene) {
   const r = W.rng(404);
   const conifer = merged([
-    part(cyl(0.16, 0.24, 1.8, 6), 0x4a3526, mat(0, 0.9, 0)),
+    part(cyl(0.11, 0.2, 1.9, 6), 0x7a5f4a, mat(0, 0.9, 0)),
     part(blobGeo(1, 0.22, 4.4, noise), 0x2f6b3a, mat(0, 2.5, 0, 0, 1.75, 1.25, 1.75)),
     part(blobGeo(1, 0.22, 7.7, noise), 0x377541, mat(0.1, 3.9, 0, 1, 1.35, 1.25, 1.35)),
     part(blobGeo(1, 0.22, 2.9, noise), 0x418249, mat(0, 5.2, 0.1, 2, 0.95, 1.3, 0.95)),
     part(new THREE.ConeGeometry(0.5, 1.5, 6), 0x4a8c50, mat(0, 6.5, 0)),
   ]);
   const b1 = blobGeo(2, 0.25, 2.2, noise), b2 = blobGeo(2, 0.25, 6.1, noise);
-  const broad = merged([
-    part(cyl(0.2, 0.3, 2.4, 6), 0x4c3828, mat(0, 1.2, 0)),
-    part(b1, 0x5a9a3e, mat(0, 3.6, 0, 0, 2.1, 1.7, 2.1)), part(b2, 0x6fae45, mat(1.1, 4.4, 0.4, 1, 1.5, 1.3, 1.5)),
-    part(b2, 0x4c8a3a, mat(-1.0, 3.2, -0.6, 2, 1.6, 1.3, 1.6)), part(b1, 0x7ab84c, mat(0.1, 5.0, -0.5, 3, 1.3, 1.1, 1.3)),
+  const BK = 0x7d6450;
+  const broad = merged([          // a forked trunk whose limbs reach up into a layered crown
+    taperTube([[0, -0.3, 0], [0.07, 1.3, 0.04], [0, 2.7, 0]], 0.27, 0.16, BK, 6),
+    taperTube([[0, 2.3, 0], [0.6, 3.3, 0.2], [1.1, 4.5, 0.4]], 0.13, 0.04, BK, 5),
+    taperTube([[0, 2.1, 0], [-0.55, 2.8, -0.35], [-1.0, 3.6, -0.6]], 0.12, 0.04, BK, 5),
+    taperTube([[0, 2.6, 0], [0.02, 3.8, -0.3], [0.1, 5.2, -0.5]], 0.14, 0.04, BK, 5),
+    part(b1, 0x5a9a3e, mat(0, 4.0, 0, 0, 2.0, 1.45, 2.0)), part(b2, 0x6fae45, mat(1.15, 4.9, 0.4, 1, 1.5, 1.2, 1.5)),
+    part(b2, 0x4c8a3a, mat(-1.05, 3.7, -0.6, 2, 1.55, 1.15, 1.55)), part(b1, 0x7ab84c, mat(0.1, 5.6, -0.5, 3, 1.3, 1.05, 1.3)),
+    part(b2, 0x5f9f40, mat(0.8, 3.75, -1.0, 4, 1.1, 0.85, 1.1)),
   ]);
   const near = [[], []], far = [[], []];
   const tryAdd = (x, z, dens) => {
@@ -341,12 +348,12 @@ export function buildMeadow(scene) {
     return o;
   };
   const tuft = merged([0, 1, 2, 3, 4, 5, 6].map(i => { const g = blade(i * 2.4, ((i * 7) % 5 - 2) * 0.035, 0.14 + ((i * 5) % 4) * 0.035, i % 2 ? 0xe4ffd0 : 0xffffff); g.translate(Math.cos(i * 2.4) * 0.07, 0, Math.sin(i * 2.4) * 0.07); return g; }));
-  const grass = [], flowers = [];
+  const grass = [], flowers = [], onPad = (x, z) => W.PADS.some(q => q.h > 2 && Math.hypot(x - q.x, z - q.z) < q.r + 0.5);          // gravel courts stay bare
   for (let i = 0; i < 120000; i++) {
     const u = r(), off = (r() < 0.5 ? -1 : 1) * (1.8 + Math.pow(r(), 1.8) * 9);
     W.roadPoint(u, off, p);
     const h = W.height(p.x, p.z);
-    if (h < 1.32) continue;
+    if (h < 1.32 || (off > 0 && W.shoreParam(p.x, p.z) > 117.5) || onPad(p.x, p.z)) continue;
     const s = 0.7 + r() * 1.0;
     grass.push({ m: mat(p.x, h - 0.03, p.z, r() * 6.283, s), c: col(0.22 + r() * 0.09, 0.6, 0.36 + r() * 0.16) });
     if (r() < 0.07) flowers.push({ m: mat(p.x + 0.05, h + 0.2 * s, p.z, r() * 6.283, 0.016 + r() * 0.012), c: new THREE.Color([0xffffff, 0xffe066, 0xff9ec4, 0xc9a6ff][r() * 4 | 0]) });
@@ -358,11 +365,11 @@ export function buildMeadow(scene) {
     const cx = p.x, cz = p.z, hue = [0xffffff, 0xffe066, 0xff9ec4, 0xc9a6ff, 0xfff2a8][r() * 5 | 0], n = 14 + r() * 26, rad = 1.2 + r() * 2.6;
     for (let k = 0; k < n; k++) {
       const a = r() * 6.283, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d * 0.7, h = W.height(x, z);
-      if (h < 1.6 || W.info(x, z).d < 5) continue;
+      if (h < 1.6 || W.info(x, z).d < 5 || onPad(x, z)) continue;
       flowers.push({ m: mat(x, h + 0.14, z, r() * 6.283, 0.03 + r() * 0.02), c: new THREE.Color(hue) });
     }
   }
-  scene.add(instanced(tuft, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.03, 2.0, 1.5, 0.25), grass));
+  scene.add(instanced(tuft, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.03, 2.0, 1.5, 0.25), grass, { receive: true }));
   scene.add(instanced(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ emissive: 0x555555 }), flowers));
 
   // nanohana (rapeseed) field between the cherry avenue and Fuji
