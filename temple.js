@@ -6,8 +6,8 @@ import { mat, part, merged, box, cyl, roofGeo, roofRibs, instanced } from './kit
 const TILE = 0x46506a, RIB = 0x6a7590, TIP = 0xefe6d2;
 // a roof with raised tile ribs and pale rafter tips under the eave
 const tiledRoof = (p, geo, lift, ridge, x, y, z, sx, sy, sz) => {
-  const m = mat(x, y, z, 0, sx, sy, sz), d = roofRibs(lift, ridge, sx, sy, sz);
-  p.push(part(geo, TILE, m), part(d.ribs, RIB, m));
+  const m = mat(x, y, z, 0, sx, sy, sz);
+  p.push(part(geo, TILE, m), part(roofRibs(lift, ridge, sx, sy, sz), RIB, m));
 };
 
 // roof with alternating light and dark strips running down the slope, like rows of tiles
@@ -60,12 +60,12 @@ function hallGeo() {
   // two tiers: a broad skirt roof, a short upper storey, and a hipped roof with a ridge
   const skirt = roofGeo(0.32, 0, 96);
   tiledRoof(p, skirt, 0.32, 0, 0, 7.25, 0, 33, 3.4, 25);
-  p.push(part(skirt, 0x3b2d26, mat(0, 6.93, 0, 0, 32.4, 3.4, 24.4)));          // timber soffit gives the eaves thickness
+  p.push(part(skirt, 0x4a2a20, mat(0, 6.93, 0, 0, 32.4, 3.4, 24.4)), part(roofRibs(0.32, 0, 32.4, 3.4, 24.4, 0.62, true), 0xc9b79a, mat(0, 6.93, 0, 0, 32.4, 3.4, 24.4)));          // timber soffit gives the eaves thickness
   p.push(part(box(15.5, 2.2, 9.5), CREAM, mat(0, 10.0, 0)), part(box(16.1, 0.4, 10.1), RED, mat(0, 10.95, 0)), part(box(16.1, 0.3, 10.1), RED, mat(0, 9.2, 0)));
   for (const x of [-7.75, -3.9, 0, 3.9, 7.75]) for (const z of [-4.75, 4.75]) p.push(part(cyl(0.22, 0.22, 2.2, 8), RED, mat(x, 10.0, z)));
   for (const x of [-5.8, -1.95, 1.95, 5.8]) p.push(part(box(2.2, 1.0, 0.2), 0x3f6b55, mat(x, 10.05, 4.8)));
   tiledRoof(p, roof, 0.22, 0.24, 0, 11.1, 0, 23, 4.3, 16);
-  p.push(part(roof, 0x3b2d26, mat(0, 10.82, 0, 0, 22.5, 4.3, 15.5)));
+  p.push(part(roof, 0x4a2a20, mat(0, 10.82, 0, 0, 22.5, 4.3, 15.5)), part(roofRibs(0.22, 0.24, 22.5, 4.3, 15.5, 0.62, true), 0xc9b79a, mat(0, 10.82, 0, 0, 22.5, 4.3, 15.5)));
   p.push(part(box(11.6, 0.5, 0.7), DARK, mat(0, 15.45, 0)));
   p.push(part(box(21.6, 0.9, 0.12), 0x5b3a8c, mat(0, 6.0, 7.2)), part(box(21.6, 0.14, 0.14), 0xf4f0e6, mat(0, 5.75, 7.2)));
   for (const x of [-8.6, -4.3, 0, 4.3, 8.6]) p.push(part(new THREE.CircleGeometry(0.26, 12), 0xf4f0e6, mat(x, 6.08, 7.27)));

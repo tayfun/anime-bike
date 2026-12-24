@@ -96,16 +96,20 @@ export function buildRider() {
   const weave = canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#c9a063'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(90,55,20,.7)'; c.lineWidth = 2; for (let i = -64; i < 128; i += 8) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 64, 64); c.stroke(); c.beginPath(); c.moveTo(i + 64, 0); c.lineTo(i, 64); c.stroke(); } }, [3, 2]);
   const wick = std(0xffffff, 0.9, { map: weave, side: THREE.DoubleSide });
   const basket = new THREE.Group(); basket.position.copy(L(V3(0, 0.93, 0.66))); steer.add(basket);
-  const bw = 0.36, bh = 0.22, bd = 0.26;
+  const bw = 0.3, bh = 0.17, bd = 0.22;
   const wall = (w, h, x, y, z, ry, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wick); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); basket.add(m); };
   wall(bw, bh, 0, 0, bd / 2, 0); wall(bw, bh, 0, 0, -bd / 2, 0); wall(bd, bh, bw / 2, 0, 0, Math.PI / 2); wall(bd, bh, -bw / 2, 0, 0, Math.PI / 2); wall(bw, bd, 0, -bh / 2, 0, 0, Math.PI / 2);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 4), M.leather); rim.rotation.set(Math.PI / 2, 0, Math.PI / 4); rim.scale.set(1.28, 0.93, 1); rim.position.y = bh / 2; basket.add(rim);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 4), M.leather); rim.rotation.set(Math.PI / 2, 0, Math.PI / 4); rim.scale.set(1.07, 0.79, 1); rim.position.y = bh / 2; basket.add(rim);
   // a bunch of flowers in the basket
-  const fc = [0xff8fb8, 0xffe066, 0xffffff, 0xff6f91, 0xc8a2ff, 0xffb3d1];
-  for (let i = 0; i < 16; i++) {
-    const f = ball(0.03 + (i % 3) * 0.008, std(fc[i % 6], 0.8, { emissive: fc[i % 6], emissiveIntensity: 0.15 }), basket);
-    f.position.set(((i * 37 % 11) / 11 - 0.5) * 0.28, 0.13 + (i * 53 % 7) / 7 * 0.1, ((i * 17 % 9) / 9 - 0.5) * 0.2);
-    tube(V3(f.position.x * 0.5, -0.02, f.position.z * 0.5), f.position.clone(), 0.004, std(0x4f9a3a), basket);
+  const fc = [0xff7fae, 0xffd84d, 0xffffff, 0xff5f86, 0xb894ff, 0xffa3c8], leafM = std(0x4f9a3a, 0.8, { side: THREE.DoubleSide }), eyeM = std(0xf2b12a, 0.7);
+  const cup = new THREE.CylinderGeometry(0.036, 0.007, 0.026, 7, 1, true), leafG = new THREE.SphereGeometry(0.03, 6, 4).scale(0.45, 0.12, 1.5);
+  for (let i = 0; i < 12; i++) {
+    const f = new THREE.Group(), x = ((i * 37 % 11) / 11 - 0.5) * 0.24, z = ((i * 17 % 9) / 9 - 0.5) * 0.17, y = 0.1 + (i * 53 % 7) / 7 * 0.08;
+    const bloom = new THREE.Mesh(cup, std(fc[i % 6], 0.8, { side: THREE.DoubleSide, emissive: fc[i % 6], emissiveIntensity: 0.12 })); bloom.scale.setScalar(0.85 + (i % 3) * 0.14);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 5), eyeM); eye.position.y = 0.004;
+    f.add(bloom, eye); f.position.set(x, y, z); f.rotation.set(z * 4.5, 0, -x * 4.5); basket.add(f);
+    tube(V3(x * 0.5, -0.02, z * 0.5), V3(x, y - 0.012, z), 0.0035, leafM, basket);
+    if (i % 2) { const lf = new THREE.Mesh(leafG, leafM); lf.position.set(x * 0.8, y - 0.045, z * 0.8); lf.rotation.set(0.5, i * 1.9, 0.6); basket.add(lf); }
   }
   tube(L(V3(0, 0.93, 0.5)), L(V3(0, 0.8, 0.44)), 0.008, M.steel, steer);
 
@@ -203,7 +207,7 @@ export function buildRider() {
       const v = (await loader.loadAsync(CDN).catch(() => loader.loadAsync(new URL('./girl.glb', import.meta.url).href))).userData.vrm;
       VRMUtils.rotateVRM0(v);
       v.scene.scale.setScalar(S); root.add(v.scene); root.updateMatrixWorld(true);
-      v.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m.color && !mats.includes(m)) { if (/Tops/.test(m.name)) m.color.setRGB(0.95, 0.36, 0.33); m.userData.c0 = m.color.clone(); if (/Tops/.test(m.name) && m.shadeColorFactor) m.shadeColorFactor.setRGB(0.62, 0.2, 0.22); if (m.shadeColorFactor) m.userData.s0 = m.shadeColorFactor.clone(); if (m.parametricRimColorFactor) m.parametricRimColorFactor.multiplyScalar(0.3); mats.push(m); } } });
+      v.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m.color && !mats.includes(m)) { if (/Tops/.test(m.name)) m.color.setRGB(0.78, 0.1, 0.13); m.userData.c0 = m.color.clone(); if (/Tops/.test(m.name) && m.shadeColorFactor) m.shadeColorFactor.setRGB(0.45, 0.04, 0.09); if (m.shadeColorFactor) m.userData.s0 = m.shadeColorFactor.clone(); if (m.parametricRimColorFactor) m.parametricRimColorFactor.multiplyScalar(0.3); mats.push(m); } } });
       // the shorts sit a hair's breadth under the shirt hem when seated: draw them slightly deeper so the shirt always wins
       for (const m of mats) if (/Bottoms|Body_00_SKIN/.test(m.name) && m.vertexShader?.includes('#include <project_vertex>')) {
         m.vertexShader = m.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz + normalize(mvPosition.xyz) * 0.03 * step(position.y, 1.1), 1.0);'); m.needsUpdate = true;

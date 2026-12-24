@@ -20,13 +20,13 @@ function sakuraVariant(seed) {
     const a = i / nb * 6.283 + r() * 0.7, rad = 2.9 + r() * 1.7, top = 4.4 + r() * 2.0;
     const ex = lx + Math.cos(a) * rad, ez = lz + Math.sin(a) * rad;
     const mx = lx + Math.cos(a) * rad * 0.5, mz = lz + Math.sin(a) * rad * 0.5, my = lerp(sy, top, 0.62);
-    parts.push(taperTube([[lx, sy - 0.05, lz], [lx + Math.cos(a) * rad * 0.2, sy + 0.5, lz + Math.sin(a) * rad * 0.2], [mx + (r() - 0.5) * 0.9, my + (r() - 0.5) * 0.5, mz + (r() - 0.5) * 0.9], [ex, top, ez]], 0.24, 0.02, BARK, 10));
+    parts.push(taperTube([[lx, sy - 0.05, lz], [lx + Math.cos(a) * rad * 0.2, sy + 0.5, lz + Math.sin(a) * rad * 0.2], [mx + (r() - 0.5) * 0.9, my + (r() - 0.5) * 0.5, mz + (r() - 0.5) * 0.9], [ex, top, ez]], 0.24, 0.02, BARK, 10, 0.5));
     blobs.push([ex, top, ez, 1.15]);
-    for (const f of [0.5, 0.72, 0.9, 1.0]) puff(lerp(lx, ex, f), lerp(sy, top, Math.sqrt(f)) + 0.1, lerp(lz, ez, f), 0.9 + r() * 0.5);
+    for (const f of [0.6, 0.78, 0.92, 1.0]) puff(lerp(lx, ex, f), lerp(sy, top, Math.sqrt(f)) + 0.45, lerp(lz, ez, f), 0.9 + r() * 0.5);
     for (const da of [-0.55, 0.6]) {          // side branches
       const a2 = a + da * (0.8 + r() * 0.5), r2 = rad * (0.75 + r() * 0.35), t2 = top + (r() - 0.3) * 1.3;
       const sx = lx + Math.cos(a2) * r2, sz = lz + Math.sin(a2) * r2;
-      parts.push(taperTube([[mx, my, mz], [lerp(mx, sx, 0.5), lerp(my, t2, 0.7), lerp(mz, sz, 0.5)], [sx, t2, sz]], 0.1, 0.015, BARK, 5));
+      parts.push(taperTube([[mx, my, mz], [lerp(mx, sx, 0.5), lerp(my, t2, 0.7), lerp(mz, sz, 0.5)], [sx, t2, sz]], 0.1, 0.015, BARK, 5, 0.6));
       blobs.push([sx, t2, sz, 1.0]);
       puff(sx, t2 + 0.1, sz, 0.85 + r() * 0.45); puff(lerp(mx, sx, 0.55), lerp(my, t2, 0.75) + 0.05, lerp(mz, sz, 0.55), 0.75 + r() * 0.4);
     }
@@ -47,9 +47,9 @@ export function buildSakura(scene) {
       const bx = x + (b[0] * cr + b[2] * sr) * s, bz = z + (-b[0] * sr + b[2] * cr) * s, by = y + b[1] * s, br = b[3] * s;
       const c = new THREE.Color(pinks[r() * pinks.length | 0]);
       blobs.push({ m: mat(bx, by, bz, r() * 6.283, br, br * 0.8, br, r() * 0.4), c });
-      for (let k = 0, nk = br > 0.8 ? 14 : 6; k < nk; k++) {
+      for (let k = 0, nk = br > 0.8 ? 16 : 7; k < nk; k++) {
         const th = r() * 6.283, ph = Math.acos(2 * r() - 1), rr = br * (0.96 + r() * 0.26);
-        fluff.push({ m: mat(bx + Math.sin(ph) * Math.cos(th) * rr, by + Math.cos(ph) * rr * 0.74, bz + Math.sin(ph) * Math.sin(th) * rr, r() * 6.283, 0.6 + r() * 0.9, undefined, undefined, r() * 3, r() * 3), c: c.clone().lerp(new THREE.Color(r() < 0.5 ? 0xffffff : 0xff9cc0), 0.15 + r() * 0.35) });
+        fluff.push({ m: mat(bx + Math.sin(ph) * Math.cos(th) * rr, by + Math.cos(ph) * rr * 0.74, bz + Math.sin(ph) * Math.sin(th) * rr, r() * 6.283, 0.75 + r() * 0.75, undefined, undefined, r() * 3, r() * 3), c: c.clone().lerp(new THREE.Color(r() < 0.5 ? 0xffffff : 0xff9cc0), 0.15 + r() * 0.35) });
       }
     }
   };
@@ -75,10 +75,22 @@ export function buildSakura(scene) {
   }
   bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); bm.vertexColors = true;
   scene.add(instanced(bg, bm, blobs, { cast: true, receive: true }));
-  const fm = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color: 0xffd3e2, emissive: 0xff9fc0, emissiveIntensity: 0.25 });
+  // sprays of five-petalled blossom painted once and scattered over the canopy
+  const sprayTex = canvasTex(256, 256, (g, w) => {
+    const q = W.rng(5);
+    const flower = (x, y, s, rot) => {
+      for (let i = 0; i < 5; i++) {
+        const a = rot + i * 1.2566; g.save(); g.translate(x + Math.cos(a) * s * 0.5, y + Math.sin(a) * s * 0.5); g.rotate(a);
+        const gr = g.createRadialGradient(-s * 0.35, 0, 0, 0, 0, s * 0.6); gr.addColorStop(0, '#f39dbd'); gr.addColorStop(0.55, '#ffdbe7'); gr.addColorStop(1, '#fff6f9');
+        g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, s * 0.52, s * 0.37, 0, 0, 6.283); g.fill(); g.restore();
+      }
+      g.fillStyle = '#d95f8b'; g.beginPath(); g.arc(x, y, s * 0.13, 0, 6.283); g.fill();
+    };
+    for (let i = 0; i < 10; i++) { const a = i / 9 * 6.283 + q(), d = i ? 52 + q() * 42 : 0; flower(w / 2 + Math.cos(a) * d, w / 2 + Math.sin(a) * d, 27 + q() * 10, q() * 6.283); }
+  });
+  const fm = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: sprayTex, alphaTest: 0.5, emissive: 0xff9fc0, emissiveIntensity: 0.18 });
   const petal = new THREE.CircleGeometry(0.08, 6); petal.scale(1, 0.7, 1);
-  // each card is a little spray of five petals, so the canopy edge breaks up into blossom
-  const card = merged([[0, 0, 0, 0], [0.19, 0.07, 0.05, 1.2], [-0.15, 0.14, -0.07, 2.1], [0.03, -0.19, 0.1, 0.6]].map(([x, y, z, ry]) => { const g = new THREE.CircleGeometry(0.125, 5); g.scale(1, 0.72, 1); g.applyMatrix4(mat(x, y, z, ry, 1, 1, 1, ry * 0.7)); return g; }));
+  const card = merged([new THREE.PlaneGeometry(1, 1), new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2)]);
   scene.add(instanced(card, fm, fluff));
 
   // petals on the ground
@@ -245,7 +257,7 @@ export function buildPines(scene) {
     const s = 0.3 + Math.pow(r(), 2) * 1.3;
     rocks.push({ m: mat(p.x, h + s * 0.15, p.z, r() * 6.283, s, s * (0.5 + r() * 0.4), s * (0.7 + r() * 0.5)), c: col(0.08, 0.06, 0.32 + r() * 0.22) });
   }
-  scene.add(instanced(blobGeo(1, 0.35, 3.3, noise), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), rocks, { cast: true, receive: true }));
+  scene.add(instanced(blobGeo(1, 0.35, 3.3, noise), new THREE.MeshStandardMaterial({ roughness: 1 }), rocks, { cast: true, receive: true }));
 }
 
 // ---------------------------------------------------------------- forest

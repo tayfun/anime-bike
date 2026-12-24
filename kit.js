@@ -52,7 +52,7 @@ export function roofGeo(lift = 0.3, ridge = 0, segA = 40, segS = 10) {
 
 /** Tile ribs running straight down each face of a roofGeo roof, plus rafter tips under its eave.
  *  Both come back in the roof's unit space; (sx, sy, sz) is the scale the roof is placed with, so spacing is in metres. */
-export function roofRibs(lift, ridge, sx, sy, sz, pitch = 0.85) {
+export function roofRibs(lift, ridge, sx, sy, sz, pitch = 0.85, under = false) {
   const Y = (s, a) => Math.pow(1 - s, 1.7) + lift * (0.22 + 0.78 * Math.pow(Math.abs(Math.sin(2 * a)), 2.5)) * Math.pow(s, 4.5);
   const P = (face, c, s) => {          // faces: +x, -x, +z, -z; c runs along the eave
     if (face < 2) { if (Math.abs(c) > 0.5 * s) return null; return [(face ? -1 : 1) * (ridge * (1 - s) + 0.5 * s), Y(s, Math.atan2(c, 0.5 * s)), c]; }
@@ -60,9 +60,9 @@ export function roofRibs(lift, ridge, sx, sy, sz, pitch = 0.85) {
     if (Math.abs(bx) > 0.5) return null;
     return [c, Y(s, Math.atan2(0.5 * s, bx * s)), (face === 2 ? 1 : -1) * 0.5 * s];
   };
-  const pos = [], idx = [], raft = [], N = 14;
+  const pos = [], idx = [], N = 14, up = under ? -1 : 1;
   for (let face = 0; face < 4; face++) {
-    const L = face < 2 ? sz : sx, n = Math.max(3, Math.round(L / pitch)), hw = 0.075 / L, hh = 0.085 / sy;
+    const L = face < 2 ? sz : sx, n = Math.max(3, Math.round(L / pitch)), hw = 0.075 / L, hh = up * 0.085 / sy, h0 = up * 0.004 / sy;
     for (let i = 0; i < n; i++) {
       const c = (i + 0.5) / n - 0.5; let prev = -1;
       for (let j = 0; j <= N; j++) {
@@ -70,28 +70,23 @@ export function roofRibs(lift, ridge, sx, sy, sz, pitch = 0.85) {
         if (!q) break;
         if (j === 0) q[face < 2 ? 0 : 2] *= 1.004;
         const b = pos.length / 3;
-        for (const [o, h] of [[-hw, 0.004 / sy], [0, hh], [hw, 0.004 / sy]]) pos.push(q[0] + (face < 2 ? 0 : o), q[1] + h, q[2] + (face < 2 ? o : 0));
-        if (prev >= 0) { const f = face === 0 || face === 3; for (const e of [0, 1]) f ? idx.push(prev + e, b + e, prev + e + 1, prev + e + 1, b + e, b + e + 1) : idx.push(prev + e, prev + e + 1, b + e, prev + e + 1, b + e + 1, b + e); }
+        for (const [o, h] of [[-hw, h0], [0, hh], [hw, h0]]) pos.push(q[0] + (face < 2 ? 0 : o), q[1] + h, q[2] + (face < 2 ? o : 0));
+        if (prev >= 0) { const f = (face === 0 || face === 3) !== under; for (const e of [0, 1]) f ? idx.push(prev + e, b + e, prev + e + 1, prev + e + 1, b + e, b + e + 1) : idx.push(prev + e, prev + e + 1, b + e, prev + e + 1, b + e + 1, b + e); }
         prev = b;
-      }
-      if (i % 2 === 0) {               // a pale rafter tip under every other rib
-        const e = P(face, c, 1), g = new THREE.BoxGeometry(face < 2 ? 1.1 / sx : 0.13 / sx, 0.15 / sy, face < 2 ? 0.13 / sz : 1.1 / sz);
-        g.translate(e[0] * (1 - 1.0 / (face < 2 ? sx : 1e9)) , e[1] - 0.09 - 0.2 / sy, e[2] * (1 - 1.0 / (face < 2 ? 1e9 : sz)));
-        raft.push(g);
       }
     }
   }
   const ribs = new THREE.BufferGeometry();
   ribs.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ribs.setIndex(idx); ribs.computeVertexNormals();
-  return { ribs, rafters: mergeGeometries(raft) };
+  return ribs;
 }
 
 /** Tube along points that tapers from radius r0 to r1. */
-export function taperTube(pts, r0, r1, color, seg = 8) {
+export function taperTube(pts, r0, r1, color, seg = 8, ease = 1) {
   const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
   const g = new THREE.TubeGeometry(curve, seg, 1, 9), p = g.attributes.position, c = new THREE.Vector3();
   for (let i = 0; i <= seg; i++) {
-    curve.getPointAt(i / seg, c); const r = r0 + (r1 - r0) * i / seg;
+    curve.getPointAt(i / seg, c); const r = r0 + (r1 - r0) * Math.pow(i / seg, ease);
     for (let j = 0; j <= 9; j++) { const k = i * 10 + j; p.setXYZ(k, c.x + (p.getX(k) - c.x) * r, c.y + (p.getY(k) - c.y) * r, c.z + (p.getZ(k) - c.z) * r); }
   }
   g.computeVertexNormals();

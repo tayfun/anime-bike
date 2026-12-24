@@ -302,8 +302,8 @@ export function buildPaddies(scene) {
 // ---------------------------------------------------------------- sea furniture: islets, boats, gulls
 export function buildSeaLife(scene) {
   const rock = blobGeo(2, 0.35, 4.2, noise);
-  const rm = new THREE.MeshStandardMaterial({ color: 0x5d5a55, roughness: 1, flatShading: true });
-  const gm = new THREE.MeshStandardMaterial({ color: 0x3d7a3c, roughness: 1, flatShading: true });
+  const rm = new THREE.MeshStandardMaterial({ color: 0x5d5a55, roughness: 1 });
+  const gm = new THREE.MeshStandardMaterial({ color: 0x3d7a3c, roughness: 1 });
   for (const [x, z, s] of [[-150, 255, 1], [165, 285, 1.4], [330, 230, 0.8], [-20, 420, 1.8]]) {
     const a = new THREE.Mesh(rock, rm); a.position.set(x, 1, z); a.scale.set(22 * s, 11 * s, 15 * s); a.rotation.y = x;
     const b = new THREE.Mesh(rock, gm); b.position.set(x + 2, 8 * s, z); b.scale.set(15 * s, 6 * s, 10 * s); b.rotation.y = z;
