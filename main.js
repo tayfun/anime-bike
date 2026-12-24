@@ -167,7 +167,7 @@ function step(dt) {
   rider.root.quaternion.setFromRotationMatrix(basis).multiply(qRoll.setFromAxisAngle(ZAX, clamp(-kappa * speed * speed / 9.8 * 1.25, -0.3, 0.3) + Math.sin(time * 1.3) * 0.008));
   rider.root.position.copy(P); rider.root.position.y += 0.02;
   // she glances towards the camera when it is beside or ahead of her
-  rider.setLight(u > 0.449 && u < 0.593 ? 0.6 : u > 0.6 && u < 0.652 ? 0.66 : 0.84);
+  rider.setLight(u > 0.449 && u < 0.593 ? 0.7 : u > 0.6 && u < 0.652 ? 0.74 : 0.86);
   const cl = rider.root.worldToLocal(camera.position.clone()), cy = Math.atan2(cl.x, cl.z);
   rider.update(dist, time, clamp(kappa * 1.6, -0.25, 0.25) + Math.sin(time * 1.3) * 0.012, Math.abs(cy) > 2.3 || cl.length() > 14 ? 0 : clamp(cy * 0.55, -0.75, 0.75));
 

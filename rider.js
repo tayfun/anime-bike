@@ -56,8 +56,6 @@ export function buildRider() {
   // rear rack and saddle
   const rack = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.012, 0.34), M.steel); rack.position.set(0, 0.74, -0.58); root.add(rack);
   for (const s of [-1, 1]) tube(V3(s * 0.06, 0.74, -0.7), V3(s * 0.05, RW, -0.52), 0.005, M.steel);
-  const bag = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.3), M.leather); bag.position.set(0, 0.835, -0.6); root.add(bag);
-  const flap = new THREE.Mesh(new THREE.BoxGeometry(0.265, 0.09, 0.305), std(0x8f5a36, 0.55)); flap.position.set(0, 0.885, -0.6); root.add(flap);
   const refl = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.015, 12), std(0xff2a2a, 0.3, { emissive: 0xaa0000, emissiveIntensity: 0.6 })); refl.rotation.x = -Math.PI / 3; refl.position.set(0, RW + 0.385 * 0.5, -0.52 - 0.385 * 0.866); root.add(refl);
   tube(V3(0, 0.74, -0.74), V3(0, RW + 0.36 * 0.5, -0.52 - 0.36 * 0.866), 0.006, M.steel);
   const saddle = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), M.leather); saddle.scale.set(0.8, 0.3, 1.2); saddle.position.set(0, 0.972, -0.255); root.add(saddle);
@@ -188,7 +186,7 @@ export function buildRider() {
   skirt.receiveShadow = false; legs.forEach(l => { l.lining.receiveShadow = false; });       // no shadow speckle on the cloth
   // soft contact shadow so the wheels sit on the road
   const blobTex = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(0.55, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-  const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.1), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.1), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   contact.rotation.x = -Math.PI / 2; contact.position.set(0, 0.03, 0.03); root.add(contact);
   root.traverse(c => { if (c.isMesh && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.radiusTop < 0.004) c.castShadow = false; });   // spokes only make shadow noise
 
@@ -205,7 +203,7 @@ export function buildRider() {
       const v = (await loader.loadAsync(CDN).catch(() => loader.loadAsync(new URL('./girl.glb', import.meta.url).href))).userData.vrm;
       VRMUtils.rotateVRM0(v);
       v.scene.scale.setScalar(S); root.add(v.scene); root.updateMatrixWorld(true);
-      v.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m.color && !mats.includes(m)) { m.userData.c0 = m.color.clone(); if (m.shadeColorFactor) m.userData.s0 = m.shadeColorFactor.clone(); if (m.parametricRimColorFactor) m.parametricRimColorFactor.multiplyScalar(0.3); mats.push(m); } } });
+      v.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m.color && !mats.includes(m)) { if (/Tops/.test(m.name)) m.color.setRGB(0.95, 0.36, 0.33); m.userData.c0 = m.color.clone(); if (/Tops/.test(m.name) && m.shadeColorFactor) m.shadeColorFactor.setRGB(0.62, 0.2, 0.22); if (m.shadeColorFactor) m.userData.s0 = m.shadeColorFactor.clone(); if (m.parametricRimColorFactor) m.parametricRimColorFactor.multiplyScalar(0.3); mats.push(m); } } });
       // the shorts sit a hair's breadth under the shirt hem when seated: draw them slightly deeper so the shirt always wins
       for (const m of mats) if (/Bottoms|Body_00_SKIN/.test(m.name) && m.vertexShader?.includes('#include <project_vertex>')) {
         m.vertexShader = m.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz + normalize(mvPosition.xyz) * 0.03 * step(position.y, 1.1), 1.0);'); m.needsUpdate = true;
@@ -221,12 +219,12 @@ export function buildRider() {
       RL.thigh = mp('leftUpperLeg').distanceTo(mp('leftLowerLeg')) * S; RL.shin = mp('leftLowerLeg').distanceTo(mp('leftFoot')) * S;
       RL.upper = mp('leftUpperArm').distanceTo(mp('leftLowerArm')) * S; RL.fore = mp('leftLowerArm').distanceTo(mp('leftHand')) * S;
       RL.ankle = mp('leftFoot').y * S;
-      const h2 = hat.clone(); h2.scale.setScalar(HAT.s); h2.position.set(0, HAT.y, HAT.z); h2.rotation.x = HAT.rx; B.head.add(h2);
+      const h2 = hat.clone(); h2.scale.set(HAT.s, HAT.s * 1.25, HAT.s); h2.position.set(0, HAT.y, HAT.z); h2.rotation.x = HAT.rx; B.head.add(h2);
       v.expressionManager?.setValue('happy', 0.35);
       vrm = v;
     } catch (e) { console.warn('character model unavailable, using the built-in figure', e); girl.visible = true; }
   })();
-  const HAT = { s: 0.86, y: 0.168, z: -0.012, rx: -0.2 };
+  const HAT = { s: 0.84, y: 0.172, z: -0.005, rx: -0.03 };
   const HIP = V3(0, 1.095, -0.31), Q = { p: new THREE.Quaternion(), i: new THREE.Quaternion(), r: new THREE.Quaternion(), f: new THREE.Quaternion() }, W3 = { a: V3(), m: V3(), t: V3(), d: V3(), pole: V3(), wind: V3(), last: V3(1e9, 0, 0), now: V3() };
   const DOWN = V3(0, -1, 0), EUL = new THREE.Euler();
   let lastT = 0, moving = 0;

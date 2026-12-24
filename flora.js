@@ -47,9 +47,9 @@ export function buildSakura(scene) {
       const bx = x + (b[0] * cr + b[2] * sr) * s, bz = z + (-b[0] * sr + b[2] * cr) * s, by = y + b[1] * s, br = b[3] * s;
       const c = new THREE.Color(pinks[r() * pinks.length | 0]);
       blobs.push({ m: mat(bx, by, bz, r() * 6.283, br, br * 0.8, br, r() * 0.4), c });
-      for (let k = 0; k < 12; k++) {
-        const th = r() * 6.283, ph = Math.acos(2 * r() - 1), rr = br * (0.98 + r() * 0.2);
-        fluff.push({ m: mat(bx + Math.sin(ph) * Math.cos(th) * rr, by + Math.cos(ph) * rr * 0.74, bz + Math.sin(ph) * Math.sin(th) * rr, r() * 6.283, 0.35 + r() * 0.75, undefined, undefined, r() * 3, r() * 3), c: c.clone().lerp(new THREE.Color(r() < 0.5 ? 0xffffff : 0xff9cc0), 0.15 + r() * 0.35) });
+      for (let k = 0, nk = br > 0.8 ? 14 : 6; k < nk; k++) {
+        const th = r() * 6.283, ph = Math.acos(2 * r() - 1), rr = br * (0.96 + r() * 0.26);
+        fluff.push({ m: mat(bx + Math.sin(ph) * Math.cos(th) * rr, by + Math.cos(ph) * rr * 0.74, bz + Math.sin(ph) * Math.sin(th) * rr, r() * 6.283, 0.6 + r() * 0.9, undefined, undefined, r() * 3, r() * 3), c: c.clone().lerp(new THREE.Color(r() < 0.5 ? 0xffffff : 0xff9cc0), 0.15 + r() * 0.35) });
       }
     }
   };
@@ -59,13 +59,15 @@ export function buildSakura(scene) {
     for (const side of [-1, 1]) { W.roadPoint(u + (r() - 0.5) * 0.002, side * (4.7 + r() * 0.9), p); add(p.x, p.z, 0.95 + r() * 0.3); }
     if (r() < 0.45) { W.roadPoint(u, -(12 + r() * 7), p); add(p.x, p.z, 0.9 + r() * 0.5); }
   }
+  // a small grove in the coast meadow below Fuji
+  for (const [u, off] of [[0.846, -19], [0.851, -27], [0.856, -17], [0.861, -31], [0.866, -22], [0.872, -29], [0.877, -18], [0.883, -25]]) { W.roadPoint(u, off, p); add(p.x, p.z, 0.85 + r() * 0.35); }
   // temple grounds, coast and paddies get a few
   for (const [x, z] of [[-168, 20], [-176, 2], [-166, 70], [-146, 16], [-130, 68], [-205, 72], [-208, 14], [-112, 54], [-138, 30], [-128, 22], [-196, 18],
     [-96, 84], [-30, 98], [44, 95], [70, 99], [112, 98], [171, -52], [108, -30], [99, -16], [210, 36], [220, 24], [198, -52], [90, 46], [56, 126], [69, 126]]) add(x, z, 0.9 + r() * 0.4);
 
   const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   variants.forEach((v, i) => scene.add(instanced(v.trunk, tm, trees[i], { cast: true })));
-  const bm = mottle(new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xff8fb5, emissiveIntensity: 0.16 }), 5.5, 0.74, 1.16);
+  const bm = mottle(new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xff8fb5, emissiveIntensity: 0.16 }), 11, 0.86, 1.1);
   const bg = blobGeo(1, 0.2, 1.3, noise), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3);
   for (let i = 0; i < bp.count; i++) {       // deeper rose underneath, pale on top
     const t = sm(-0.9, 0.7, bp.getY(i)) * (0.8 + 0.2 * noise(bp.getX(i) * 4, bp.getZ(i) * 4));
@@ -75,7 +77,8 @@ export function buildSakura(scene) {
   scene.add(instanced(bg, bm, blobs, { cast: true, receive: true }));
   const fm = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color: 0xffd3e2, emissive: 0xff9fc0, emissiveIntensity: 0.25 });
   const petal = new THREE.CircleGeometry(0.08, 6); petal.scale(1, 0.7, 1);
-  const card = new THREE.CircleGeometry(0.075, 5); card.scale(1, 0.7, 1);
+  // each card is a little spray of five petals, so the canopy edge breaks up into blossom
+  const card = merged([[0, 0, 0, 0], [0.19, 0.07, 0.05, 1.2], [-0.15, 0.14, -0.07, 2.1], [0.03, -0.19, 0.1, 0.6]].map(([x, y, z, ry]) => { const g = new THREE.CircleGeometry(0.125, 5); g.scale(1, 0.72, 1); g.applyMatrix4(mat(x, y, z, ry, 1, 1, 1, ry * 0.7)); return g; }));
   scene.add(instanced(card, fm, fluff));
 
   // petals on the ground
@@ -117,7 +120,7 @@ export function buildSakura(scene) {
         vT = smoothstep(0., .04, t) * (1. - smoothstep(.97, 1., t)); vR = aRnd.w; vD = -mv.z;
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */`uniform vec3 fogColor; uniform float fogDensity; varying float vT; varying float vR; varying float vD; varying vec2 vP;
-      void main(){ if (vT < 0.5 || vD < 1.6 || dot(vP, vP) > 0.23) discard;
+      void main(){ if (vT < 0.5 || vD < 3.4 || dot(vP, vP) > 0.23) discard;
         vec3 c = mix(vec3(1.0, 0.50, 0.68), vec3(1.0, 0.80, 0.87), vR);
         float f = 1. - exp(-fogDensity*fogDensity*vD*vD);
         gl_FragColor = vec4(mix(c, fogColor, f), 1.0); }`,
@@ -332,7 +335,7 @@ export function buildMeadow(scene) {
 
   // nanohana (rapeseed) field between the cherry avenue and Fuji
   const stem = merged([blade(0, 0.05, 0.7, 0x5c9a34), blade(2.1, -0.06, 0.62, 0x6aa63c), blade(4.2, 0.03, 0.75, 0x5c9a34),
-    part(new THREE.TetrahedronGeometry(0.15, 0), 0xffd91a, mat(0.05, 0.74, 0, 0, 1, 1.3, 1)), part(new THREE.TetrahedronGeometry(0.12, 0), 0xffe75a, mat(-0.07, 0.64, 0.05, 1)), part(new THREE.TetrahedronGeometry(0.11, 0), 0xffc800, mat(0.02, 0.6, -0.08, 2))]);
+    ...[[0.05, 0.72, 0, 0xffd91a, 0.085], [-0.07, 0.62, 0.05, 0xffe75a, 0.075], [0.02, 0.6, -0.08, 0xffc800, 0.07], [0.1, 0.56, 0.07, 0xffe04a, 0.06], [-0.03, 0.5, -0.02, 0xa8c93a, 0.06]].map(([x, y, z, c, s], i) => part(new THREE.OctahedronGeometry(s, 0), c, mat(x, y, z, i, 1, 1.7, 1)))]);
   const field = [], [s0, s1] = ZONES.sakura;
   for (let i = 0; i < 44000; i++) {
     const u = lerp(s0 - 0.01, s1 + 0.004, r()), off = 8.5 + r() * 40;

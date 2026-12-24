@@ -199,7 +199,7 @@ export function buildFuji(scene) {
         float line = 0.60 + 0.14 * (fvn(dr * 3.5 + 10.) - 0.5);
         float streak = (fvn(dr * 22.) - 0.5) * 0.30 + (fvn(dr * 64.) - 0.5) * 0.14 + (fvn(dr * 170. + 3.) - 0.5) * 0.07 + (fvn(vec2(dr.x * 40., hN * 30.)) - 0.5) * 0.05;
         float sn = smoothstep(-0.008, 0.008, hN - line + streak);
-        vec3 snowC = mix(vec3(0.72, 0.79, 0.93), vec3(0.88, 0.89, 0.93), smoothstep(0.5, 0.95, hN + streak * 0.5));
+        vec3 snowC = mix(vec3(0.70, 0.77, 0.92), vec3(0.83, 0.85, 0.91), smoothstep(0.5, 0.95, hN + streak * 0.5));
         diffuseColor.rgb = mix(diffuseColor.rgb, snowC, sn);
         diffuseColor.rgb = mix(vec3(0.60, 0.70, 0.85), diffuseColor.rgb, smoothstep(0.05, 0.36, hN));
         diffuseColor.a *= smoothstep(0.015, 0.17, hN); }`);
