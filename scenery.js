@@ -13,11 +13,13 @@ function terrainColor(x, z, h, out) {
   const i = W.info(x, z), n = fbm(x * 0.05, z * 0.05, 3), n2 = noise(x * 0.4, z * 0.4);
   out.set(0x6aa63c).lerp(C2.set(0x93c452), n);
   out.lerp(C2.set(0x7fa83a), n2 * 0.35);
+  out.lerp(C2.set(0xa4cf5c), sm(0.5, 0.72, fbm(x * 0.11 + 7, z * 0.11, 2)) * 0.3);        // sunlit and clover patches break up the lawns
+  out.lerp(C2.set(0x4d8a38), sm(0.52, 0.74, fbm(x * 0.07, z * 0.07 + 13, 2)) * 0.3);
   out.lerp(C2.set(0x3f7a3a), sm(9, 26, h) * 0.8);
   out.lerp(C2.set(0x58766a), sm(45, 120, h));
   const sp = W.shoreParam(x, z);
   out.lerp(C2.set(0xe9d7a6), Math.max(sm(2.6, 1.5, h) * sm(112, 124, sp), sm(116.5, 120, sp) * sm(4.6, 3.6, h) * (i.d < 70 ? sm(0.5, 2.5, i.side * i.d) : 1)));           // beach
-  out.lerp(C2.set(0xc7b48c), sm(0.9, 0.3, h) * sm(116, 120, sp));
+  out.lerp(C2.set(0xb7a078), sm(1.0, 0.45, h) * sm(116, 120, sp));          // damp sand by the water
   out.lerp(C2.set(0xb9a57e), sm(0.6, -1.5, h));
   const pm = W.paddyMask(x, z);
   out.lerp(C2.set(0x5b4a2e), pm * sm(1.45, 1.15, h));                       // paddy mud
@@ -200,7 +202,7 @@ export function buildFuji(scene) {
         float line = 0.60 + 0.14 * (fvn(dr * 3.5 + 10.) - 0.5);
         float streak = (fvn(dr * 22.) - 0.5) * 0.30 + (fvn(dr * 64.) - 0.5) * 0.14 + (fvn(dr * 170. + 3.) - 0.5) * 0.07 + (fvn(vec2(dr.x * 40., hN * 30.)) - 0.5) * 0.05;
         float sn = smoothstep(-0.008, 0.008, hN - line + streak);
-        vec3 snowC = mix(vec3(0.70, 0.77, 0.92), vec3(0.83, 0.85, 0.91), smoothstep(0.5, 0.95, hN + streak * 0.5));
+        vec3 snowC = mix(vec3(0.62, 0.70, 0.86), vec3(0.74, 0.76, 0.83), smoothstep(0.5, 0.95, hN + streak * 0.5));
         diffuseColor.rgb = mix(diffuseColor.rgb, snowC, sn);
         diffuseColor.rgb = mix(vec3(0.60, 0.70, 0.85), diffuseColor.rgb, smoothstep(0.05, 0.36, hN));
         diffuseColor.a *= smoothstep(0.015, 0.17, hN); }`);

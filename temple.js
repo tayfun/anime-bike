@@ -201,6 +201,7 @@ export function buildTemple(scene) {
   for (let u = tunnelEnd + 3 / W.LEN; u < t1; u += 6.5 / W.LEN) for (const side of [(u - t0) / (t1 - t0) < 0.585 ? 1 : -1]) {       // always on the far side of the road from the camera
     W.roadPoint(u, side * 2.6, p);
     if (Math.hypot(p.x - W.PADS[0].x - 21, p.z - W.PADS[0].z - 2.5) < 5.5) continue;          // leave the water pavilion clear
+    if (Math.hypot(p.x - W.PADS[0].x, p.z - W.PADS[0].z) < 27) continue;                         // the hall has its own pair by the steps
     lanterns.push({ m: mat(p.x, W.height(p.x, p.z) - 0.12, p.z, Math.atan2(...W.roadDir(u)), 0.82) });
   }
   scene.add(instanced(lg, m, lanterns, { cast: true, receive: true }));

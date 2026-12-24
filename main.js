@@ -30,8 +30,8 @@ const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.3, 9000);
 const sun = new THREE.DirectionalLight(0xffdcae, 3.5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
-Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 320 });
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.07; sun.shadow.radius = 1.3; sun.shadow.blurSamples = 16; sun.shadow.intensity = 0.84;
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 320 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.07; sun.shadow.radius = 1.0; sun.shadow.blurSamples = 16; sun.shadow.intensity = 0.84;
 const hemi = new THREE.HemisphereLight(0xe8ead9, 0xb09a68, 1.35);
 scene.add(sun, sun.target, hemi);
 
@@ -89,7 +89,7 @@ const F = (f0, f1, ahead, side, up, fov = 30) => ({ f0, f1, fixed: [ahead, side,
 const SHOTS = [
   [ // rice paddies (riding north, Fuji ahead)
     R(0.00, 0.20, [8, 1.4, 2.4], [30, -9, 3.4], 52, [7, 0.2, 2.2]),
-    R(0.20, 0.42, [4.5, 5, 1.4], [4.5, -3, 2.7], 50, [2.5, 5.5, 1.4]),
+    R(0.20, 0.42, [-0.3, 6.8, 1.4], [4.0, -1.5, 2.9], 56, [-1.0, 7.0, 1.4]),
     R(0.42, 0.64, [10.5, 3.6, 4.2], [40, -7, 5.2], 54, [8, 2.5, 3.6]),
     F(0.64, 0.82, 0.66, -9, 0.6, 26),
     R(0.82, 1.00, [-6.5, -1.6, 1.25], [0, 0, 1.2], 38, [-5.5, 1.2, 1.3]),
@@ -109,15 +109,15 @@ const SHOTS = [
   [ // torii tunnel and temple (riding south)
     R(0.00, 0.22, [5, 0.3, 1.6], [10, 0, 2.6], 48, [4.4, -0.3, 1.5]),
     R(0.22, 0.38, [-7, 0.5, 2.5], [0, 0, 1.25], 40, [-6, -0.5, 2.3]),
-    R(0.38, 0.58, [5, -6.5, 1.4], [5, 18, 4.3], 52, [1.5, -7, 1.4]),
-    R(0.58, 0.77, [1.5, 6, 1.0], [1, -16, 7.2], 58, [-1.5, 5.7, 1.0]),
+    R(0.38, 0.58, [-1.5, -5.5, 1.2], [2, 16, 4.2], 50, [-3.5, -5.5, 1.2]),
+    R(0.58, 0.77, [-1.0, 6, 1.0], [1, -16, 7.2], 58, [-3, 5.7, 1.0]),
     R(0.77, 1.00, [22, -4, 13], [34, 8, 0], 46, [16, -2, 10]),
   ],
   [ // coast road (riding east, sea on the right)
     R(0.00, 0.14, [7, -1.5, 2.5], [22, 5, 2], 44, [6.5, -0.5, 2.3]),
     R(0.14, 0.30, [-3, -6.5, 1.5], [0.5, 8, 1.2], 42, [-1, -7, 1.5]),
     R(0.30, 0.44, [-5.5, -3.2, 2.1], [-1, 5, 0.6], 42, [-4.5, -3.8, 2.1]),
-    R(0.44, 0.52, [3, 6.2, 1.0], [0.5, -40, 8.6], 42, [1.5, 6.6, 1.0]),
+    R(0.44, 0.52, [-1.0, 6.2, 1.0], [0.5, -40, 8.6], 42, [-2.2, 6.6, 1.0]),
     R(0.52, 0.66, [5, -5.5, 2.6], [2.5, 9, 0.2], 44, [1, -6, 2.4]),
     F(0.66, 0.80, 0.74, -4, 1.0, 24),
     R(0.80, 1.00, [9, -3, 3.2], [26, 0, 3.5], 44, [7.5, -1, 2.6]),

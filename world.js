@@ -33,7 +33,7 @@ export function fbm(x, z, oct = 4) {
 }
 
 // Sun sits low in the south-west, over the sea.
-export const SUN = new THREE.Vector3(-0.55, 0.36, 0.72).normalize();
+export const SUN = new THREE.Vector3(-0.55, 0.6, 0.72).normalize();
 export const WATER_Y = 1.25;          // paddy water level
 export const PADDY = { x0: 72, x1: 268, z0: -92, z1: 86 };
 
