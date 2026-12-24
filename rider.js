@@ -60,7 +60,7 @@ export function buildRider() {
   const flap = new THREE.Mesh(new THREE.BoxGeometry(0.265, 0.09, 0.305), std(0x8f5a36, 0.55)); flap.position.set(0, 0.885, -0.6); root.add(flap);
   const refl = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.015, 12), std(0xff2a2a, 0.3, { emissive: 0xaa0000, emissiveIntensity: 0.6 })); refl.rotation.x = -Math.PI / 3; refl.position.set(0, RW + 0.385 * 0.5, -0.52 - 0.385 * 0.866); root.add(refl);
   tube(V3(0, 0.74, -0.74), V3(0, RW + 0.36 * 0.5, -0.52 - 0.36 * 0.866), 0.006, M.steel);
-  const saddle = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), M.leather); saddle.scale.set(0.95, 0.35, 1.35); saddle.position.set(0, 0.985, -0.3); root.add(saddle);
+  const saddle = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), M.leather); saddle.scale.set(0.8, 0.3, 1.2); saddle.position.set(0, 0.972, -0.255); root.add(saddle);
   // chain ring + cranks
   const crank = new THREE.Group(); crank.position.copy(BB); root.add(crank);
   const dark = std(0x34373c, 0.45, { metalness: 0.6 }), CX = -0.058, RR = 0.1, COG = 0.04;
@@ -206,6 +206,10 @@ export function buildRider() {
       VRMUtils.rotateVRM0(v);
       v.scene.scale.setScalar(S); root.add(v.scene); root.updateMatrixWorld(true);
       v.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m.color && !mats.includes(m)) { m.userData.c0 = m.color.clone(); if (m.shadeColorFactor) m.userData.s0 = m.shadeColorFactor.clone(); if (m.parametricRimColorFactor) m.parametricRimColorFactor.multiplyScalar(0.3); mats.push(m); } } });
+      // the shorts sit a hair's breadth under the shirt hem when seated: draw them slightly deeper so the shirt always wins
+      for (const m of mats) if (/Bottoms|Body_00_SKIN/.test(m.name) && m.vertexShader?.includes('#include <project_vertex>')) {
+        m.vertexShader = m.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz + normalize(mvPosition.xyz) * 0.03 * step(position.y, 1.1), 1.0);'); m.needsUpdate = true;
+      } else if (/Bottoms/.test(m.name)) console.warn('shorts depth fix not applied');
       const names = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head'];
       for (const [sd] of sides) {
         names.push(...['UpperLeg', 'LowerLeg', 'Foot', 'Shoulder', 'UpperArm', 'LowerArm', 'Hand'].map(n => sd + n));
@@ -222,8 +226,8 @@ export function buildRider() {
       vrm = v;
     } catch (e) { console.warn('character model unavailable, using the built-in figure', e); girl.visible = true; }
   })();
-  const HAT = { s: 0.84, y: 0.215, z: -0.02, rx: -0.36 };
-  const HIP = V3(0, 1.085, -0.3), Q = { p: new THREE.Quaternion(), i: new THREE.Quaternion(), r: new THREE.Quaternion(), f: new THREE.Quaternion() }, W3 = { a: V3(), m: V3(), t: V3(), d: V3(), pole: V3(), wind: V3(), last: V3(1e9, 0, 0), now: V3() };
+  const HAT = { s: 0.86, y: 0.168, z: -0.012, rx: -0.2 };
+  const HIP = V3(0, 1.095, -0.31), Q = { p: new THREE.Quaternion(), i: new THREE.Quaternion(), r: new THREE.Quaternion(), f: new THREE.Quaternion() }, W3 = { a: V3(), m: V3(), t: V3(), d: V3(), pole: V3(), wind: V3(), last: V3(1e9, 0, 0), now: V3() };
   const DOWN = V3(0, -1, 0), EUL = new THREE.Euler();
   let lastT = 0, moving = 0;
   // points a two-bone chain at a world-space target and returns the lower bone's world rotation in Q.p
@@ -243,8 +247,8 @@ export function buildRider() {
     moving += ((dist > 0 ? 1 : 0) - moving) * 0.1;
     root.updateMatrixWorld(true); root.getWorldQuaternion(Q.r);
     B.hips.position.set(rock * 0.25 / S, (HIP.y + bob) / S, HIP.z / S);
-    B.hips.rotation.set(0.1, 0, -rock * 1.4);
-    B.spine.rotation.set(0.2, 0, rock * 0.7); B.chest.rotation.set(0.16, 0, rock * 0.7); if (B.upperChest) B.upperChest.rotation.set(0.08, 0, 0);
+    B.hips.rotation.set(0.36, 0, -rock * 1.4);
+    B.spine.rotation.set(0.03, 0, rock * 0.7); B.chest.rotation.set(0.09, 0, rock * 0.7); if (B.upperChest) B.upperChest.rotation.set(0.08, 0, 0);
     B.neck.rotation.set(-0.26, glance * 0.4 - steerAngle * 0.6, 0);
     B.head.rotation.set(-0.4 + Math.sin(t * 0.7) * 0.04, glance * 0.6 + Math.sin(t * 0.23) * 0.1 - steerAngle * 0.9, Math.sin(t * 0.5) * 0.03);
     vrm.scene.updateMatrixWorld(true);
