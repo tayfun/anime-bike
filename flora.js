@@ -20,7 +20,7 @@ function sakuraVariant(seed) {
     const a = i / nb * 6.283 + r() * 0.7, rad = 2.9 + r() * 1.7, top = 4.4 + r() * 2.0;
     const ex = lx + Math.cos(a) * rad, ez = lz + Math.sin(a) * rad;
     const mx = lx + Math.cos(a) * rad * 0.5, mz = lz + Math.sin(a) * rad * 0.5, my = lerp(sy, top, 0.62);
-    parts.push(taperTube([[lx, sy - 0.05, lz], [lx + Math.cos(a) * rad * 0.2, sy + 0.5, lz + Math.sin(a) * rad * 0.2], [mx + (r() - 0.5) * 0.9, my + (r() - 0.5) * 0.5, mz + (r() - 0.5) * 0.9], [ex, top, ez]], 0.2, 0.015, BARK, 10, 0.42));
+    parts.push(taperTube([[lx, sy - 0.05, lz], [lx + Math.cos(a) * rad * 0.2, sy + 0.5, lz + Math.sin(a) * rad * 0.2], [mx + (r() - 0.5) * 0.9, my + (r() - 0.5) * 0.5, mz + (r() - 0.5) * 0.9], [ex, top, ez]], 0.2, 0.012, BARK, 12, 0.3));
     blobs.push([ex, top, ez, 1.15]);
     for (const f of [0.6, 0.78, 0.92, 1.0]) puff(lerp(lx, ex, f), lerp(sy, top, Math.sqrt(f)) + 0.45, lerp(lz, ez, f), 0.9 + r() * 0.5);
     for (const da of [-0.55, 0.6]) {          // side branches
@@ -67,11 +67,11 @@ export function buildSakura(scene) {
 
   const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   variants.forEach((v, i) => scene.add(instanced(v.trunk, tm, trees[i], { cast: true })));
-  const bm = mottle(new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xff8fb5, emissiveIntensity: 0.16 }), 11, 0.86, 1.1);
+  const bm = mottle(new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xff8fb5, emissiveIntensity: 0.12 }), 15, 0.78, 1.12);
   const bg = blobGeo(1, 0.2, 1.3, noise), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3);
   for (let i = 0; i < bp.count; i++) {       // deeper rose underneath, pale on top
     const t = sm(-0.9, 0.7, bp.getY(i)) * (0.8 + 0.2 * noise(bp.getX(i) * 4, bp.getZ(i) * 4));
-    bc[i * 3] = lerp(0.86, 1, t); bc[i * 3 + 1] = lerp(0.50, 1, t); bc[i * 3 + 2] = lerp(0.62, 1, t);
+    bc[i * 3] = lerp(0.80, 0.97, t); bc[i * 3 + 1] = lerp(0.40, 0.68, t); bc[i * 3 + 2] = lerp(0.54, 0.78, t);
   }
   bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); bm.vertexColors = true;
   scene.add(instanced(bg, bm, blobs, { cast: true, receive: true }));
