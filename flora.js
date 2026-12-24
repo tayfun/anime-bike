@@ -20,7 +20,7 @@ function sakuraVariant(seed) {
     const a = i / nb * 6.283 + r() * 0.7, rad = 2.9 + r() * 1.7, top = 4.4 + r() * 2.0;
     const ex = lx + Math.cos(a) * rad, ez = lz + Math.sin(a) * rad;
     const mx = lx + Math.cos(a) * rad * 0.5, mz = lz + Math.sin(a) * rad * 0.5, my = lerp(sy, top, 0.62);
-    parts.push(taperTube([[lx, sy - 0.05, lz], [lx + Math.cos(a) * rad * 0.2, sy + 0.5, lz + Math.sin(a) * rad * 0.2], [mx + (r() - 0.5) * 0.9, my + (r() - 0.5) * 0.5, mz + (r() - 0.5) * 0.9], [ex, top, ez]], 0.24, 0.02, BARK, 10, 0.5));
+    parts.push(taperTube([[lx, sy - 0.05, lz], [lx + Math.cos(a) * rad * 0.2, sy + 0.5, lz + Math.sin(a) * rad * 0.2], [mx + (r() - 0.5) * 0.9, my + (r() - 0.5) * 0.5, mz + (r() - 0.5) * 0.9], [ex, top, ez]], 0.2, 0.015, BARK, 10, 0.42));
     blobs.push([ex, top, ez, 1.15]);
     for (const f of [0.6, 0.78, 0.92, 1.0]) puff(lerp(lx, ex, f), lerp(sy, top, Math.sqrt(f)) + 0.45, lerp(lz, ez, f), 0.9 + r() * 0.5);
     for (const da of [-0.55, 0.6]) {          // side branches
@@ -46,9 +46,9 @@ export function buildSakura(scene) {
     for (const b of variants[v].blobs) {
       const bx = x + (b[0] * cr + b[2] * sr) * s, bz = z + (-b[0] * sr + b[2] * cr) * s, by = y + b[1] * s, br = b[3] * s;
       const c = new THREE.Color(pinks[r() * pinks.length | 0]);
-      blobs.push({ m: mat(bx, by, bz, r() * 6.283, br, br * 0.8, br, r() * 0.4), c });
-      for (let k = 0, nk = br > 0.8 ? 16 : 7; k < nk; k++) {
-        const th = r() * 6.283, ph = Math.acos(2 * r() - 1), rr = br * (0.96 + r() * 0.26);
+      blobs.push({ m: mat(bx, by, bz, r() * 6.283, br * 0.84, br * 0.68, br * 0.84, r() * 0.4), c: c.clone().multiplyScalar(0.9) });
+      for (let k = 0, nk = br > 0.8 ? 26 : 11; k < nk; k++) {
+        const th = r() * 6.283, ph = Math.acos(2 * r() - 1), rr = br * (0.8 + r() * 0.3);
         fluff.push({ m: mat(bx + Math.sin(ph) * Math.cos(th) * rr, by + Math.cos(ph) * rr * 0.74, bz + Math.sin(ph) * Math.sin(th) * rr, r() * 6.283, 0.75 + r() * 0.75, undefined, undefined, r() * 3, r() * 3), c: c.clone().lerp(new THREE.Color(r() < 0.5 ? 0xffffff : 0xff9cc0), 0.15 + r() * 0.35) });
       }
     }
@@ -60,7 +60,7 @@ export function buildSakura(scene) {
     if (r() < 0.45) { W.roadPoint(u, -(12 + r() * 7), p); add(p.x, p.z, 0.9 + r() * 0.5); }
   }
   // a small grove in the coast meadow below Fuji
-  for (const [u, off] of [[0.846, -19], [0.851, -27], [0.856, -17], [0.861, -31], [0.866, -22], [0.872, -29], [0.877, -18], [0.883, -25]]) { W.roadPoint(u, off, p); add(p.x, p.z, 0.85 + r() * 0.35); }
+  for (const [u, off] of [[0.843, -20], [0.847, -30], [0.851, -17], [0.873, -30], [0.877, -18], [0.881, -27], [0.885, -19]]) { W.roadPoint(u, off, p); add(p.x, p.z, 0.85 + r() * 0.35); }
   // temple grounds, coast and paddies get a few
   for (const [x, z] of [[-168, 20], [-176, 2], [-166, 70], [-146, 16], [-130, 68], [-205, 72], [-208, 14], [-112, 54], [-138, 30], [-128, 22], [-196, 18],
     [-96, 84], [-30, 98], [44, 95], [70, 99], [112, 98], [171, -52], [108, -30], [99, -16], [210, 36], [220, 24], [198, -52], [90, 46], [56, 126], [69, 126]]) add(x, z, 0.9 + r() * 0.4);

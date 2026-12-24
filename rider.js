@@ -190,8 +190,8 @@ export function buildRider() {
   skirt.receiveShadow = false; legs.forEach(l => { l.lining.receiveShadow = false; });       // no shadow speckle on the cloth
   // soft contact shadow so the wheels sit on the road
   const blobTex = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(0.55, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-  const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.1), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  contact.rotation.x = -Math.PI / 2; contact.position.set(0, 0.03, 0.03); root.add(contact);
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.2), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  contact.rotation.x = -Math.PI / 2; contact.position.set(0, 0.085, 0.03); root.add(contact);
   root.traverse(c => { if (c.isMesh && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.radiusTop < 0.004) c.castShadow = false; });   // spokes only make shadow noise
 
   // ================= rigged character (VRM), posed on the bike every frame
