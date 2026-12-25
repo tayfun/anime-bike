@@ -157,6 +157,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), fwd = new THR
 const zoneW = (z, fade = 0.012) => sm(z[0] - fade, z[0] + fade, u) * (1 - sm(z[1] - fade, z[1] + fade, u));
 const fogBase = new THREE.Color(0.72, 0.80, 0.90), fogBamboo = new THREE.Color(0.40, 0.60, 0.34), fogSakura = new THREE.Color(0.93, 0.80, 0.85);
 
+let hold = false;          // test hook: freeze time between captures
 function step(dt) {
   time += dt; U.time.value = time;
   const dist = paused ? 0 : speed * dt;
@@ -245,7 +246,7 @@ function debugPanel(now, ms) {
 
 function frame(now) {
   const ms = now - last; last = now;
-  step(Math.min(ms / 1000, 0.05));
+  step(hold ? 0 : Math.min(ms / 1000, 0.05));
   renderer.info.reset();
   composer.render();
   debugPanel(now, ms);
@@ -259,4 +260,4 @@ function frame(now) {
 Promise.race([rider.ready, new Promise(r => setTimeout(r, 25000))]).then(() => requestAnimationFrame(t => { window.__ride.loaded = true; last = t; el('loading').classList.add('done'); frame(t); }));
 
 // test hook: jump to a spot on the loop
-window.__ride = { scene, renderer, composer, camera, sun, seek(v) { u = v; lastPlace = -1; }, pause(v, still = false) { paused = v; rider.setStill(v && still); }, rider, orbitTo(az, el, dist) { mode = 'orbit'; orbit.az = az; orbit.el = el; orbit.dist = dist; }, auto(v) { autoQuality = v; }, B, shots: SHOTS, info: () => ({ u, shot: findShot(u) }) };
+window.__ride = { scene, renderer, composer, camera, sun, seek(v) { u = v; lastPlace = -1; }, pause(v, still = false) { paused = v; rider.setStill(v && still); }, rider, orbitTo(az, el, dist) { mode = 'orbit'; orbit.az = az; orbit.el = el; orbit.dist = dist; }, auto(v) { autoQuality = v; }, hold(v) { hold = v; }, advance(sec) { for (let i = 0, n = Math.round(sec * 30); i < n; i++) step(1 / 30); }, B, shots: SHOTS, info: () => ({ u, shot: findShot(u) }) };

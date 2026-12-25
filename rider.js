@@ -272,7 +272,89 @@ export function buildRider() {
     // when the locks part they must show more hair, not the back of her neck
     let under = null; vrm.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/HairBack/i.test(m.name) && !m.isOutline) under = m; });
     const neck = vrm.humanoid?.getRawBoneNode('neck');
-    if (under && neck) { const nape = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), under); nape.scale.set(0.042, 0.08, 0.036); nape.position.set(0, 0.03, -0.04); nape.castShadow = false; neck.add(nape); }
+    if (under && neck) { under.visible = false; const nape = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), [].concat(mesh.material).find(m => !m.isOutline)); nape.scale.set(0.038, 0.07, 0.03); nape.position.set(0, 0.03, -0.036); nape.castShadow = false; neck.add(nape); }
+  }
+  // Over the cards goes a layer of slim, tapered locks drawn as smooth curves: each leaves the scalp under the hat brim, falls at the nape,
+  // bends into the wind and carries a wave to its tip. A curve cannot kink or fold, and a rounded lock is never a flat blade or a wire.
+  let locks = null;
+  const LN = 10, L3 = { p: V3(), q: V3(), d: V3(), f: V3(), b: V3(), n: V3(), t: V3(), c: V3(), up: V3(), inv: new THREE.Matrix4() };
+  function buildLocks() {
+    let mat = null; vrm.scene.traverse(o => { if (o.isSkinnedMesh && o.name === 'Hair') mat = [].concat(o.material).find(m => !m.isOutline); });
+    if (!mat || !B.head) return;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, list = [];
+    const row = (y, n, span, grow, out, len0, len1, w0, w1, dark = 1, th0 = 0) => { for (let i = 0; i < n; i++) {
+      const th = th0 + (n > 1 ? (i / (n - 1) * 2 - 1) : 0) * span + (rnd() - 0.5) * 0.09, a = Math.abs(th), gr = (grow + (rnd() - 0.5) * 0.03) * (1 - 0.08 * THREE.MathUtils.smoothstep(a, 0.8, 1.2));      // the roots sit just inside the scalp hair, which is narrower at the sides
+      list.push({ root: V3(0.129 * gr * Math.sin(th), y, -0.008 - 0.131 * gr * Math.cos(th)), dir: V3(Math.sin(th) * out, -1, -Math.cos(th) * out).normalize(), tan: V3(Math.cos(th), 0, Math.sin(th)), nrm: V3(Math.sin(th), 0.45, -Math.cos(th)).normalize(),
+        len: lerp(len0, len1, rnd()), w: lerp(w0, w1, rnd()), sd: Math.sin(th), e: THREE.MathUtils.smoothstep(a, 0.75, 1.15) * 0.8, v: rnd() - 0.5, ph: rnd() * 6.283, u: rnd() * 0.86, dark, y0: 0.16 - y, loc: new Float32Array((LN + 1) * 3) });
+    } };
+    row(0.16, 22, 1.0, 0.86, 0.12, 0.44, 0.66, 0.026, 0.046);             // from inside the hair under the hat brim
+    row(0.09, 25, 1.34, 0.94, 0.15, 0.34, 0.54, 0.026, 0.046, 0.94);        // behind the ears
+    row(0.03, 18, 1.2, 1.0, 0.08, 0.30, 0.48, 0.024, 0.04, 0.88);           // the nape
+    for (const th of [-1.95, -1.72, 1.72, 1.95]) { row(0.075 - (Math.abs(th) - 1.7) * 0.1, 1, 0, 0.98, 0.1, 0.30, 0.40, 0.022, 0.03, 1, th); const k = list[list.length - 1]; k.front = true; k.dir.set(Math.sign(th) * 0.12, -0.75, -0.65).normalize(); }      // the side locks in front of the ears, which the wind lays back along the neck
+    const nv = list.length * (LN + 1) * 4, uv = new Float32Array(nv * 2), idx = [];
+    list.forEach((k, li) => { const base = li * (LN + 1) * 4;
+      for (let i = 0; i <= LN; i++) for (let c = 0; c < 4; c++) { uv[(base + i * 4 + c) * 2] = k.u + [0, 0.045, 0.09, 0.045][c]; uv[(base + i * 4 + c) * 2 + 1] = 0.26 + 0.72 * Math.min(1, (k.y0 + k.len * i / LN) / 0.68); }      // the texture runs by distance from the crown, so the layers match in tone where they overlap
+      for (let i = 0; i < LN; i++) for (let c = 0; c < 4; c++) { const a = base + i * 4 + c, b = base + i * 4 + (c + 1) % 4; idx.push(a, a + 4, b, b, a + 4, b + 4); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nv * 3).fill(1), 3)); g.setIndex(idx);
+    const lm = mat.clone(); lm.vertexColors = true; lm.userData.c0 = (mat.userData.c0 || mat.color).clone(); if (mat.userData.s0) lm.userData.s0 = mat.userData.s0.clone(); mats.push(lm); mats.done = false;      // its own copy of the hair material, so the inside of the mass can be shaded darker
+    const mesh = new THREE.Mesh(g, lm); mesh.frustumCulled = false; mesh.castShadow = true; root.add(mesh);
+    vrm.scene.traverse(o => { if (o.isSkinnedMesh && o.name === 'Hair') o.receiveShadow = false; });          // hair shadowing hair only gives jagged patches
+    locks = { list, g, fresh: true };
+  }
+  function updateLocks(t, dt, gust, cross, m, jumped, sbm, G) {
+    if (!locks) return;
+    if (!locks.cols) { locks.cols = sbm.colliders; locks.body = locks.cols.filter(c => !/Arm|Hand/.test(c.parent?.name || '')); locks.head = locks.cols.filter(c => /Head|Neck/.test(c.parent?.name || '')); }
+    const { p, q, d, f, b, n, t: tg, c, up, inv } = L3, hm = B.head.matrixWorld, P = locks.g.attributes.position, Nn = locks.g.attributes.normal, C = locks.g.attributes.color;
+    B.head.updateWorldMatrix(true, false); inv.copy(root.matrixWorld).invert(); const hinv = (L3.hinv ||= new THREE.Matrix4()).copy(hm).invert();
+    const S = W3.a.setFromMatrixColumn(hm, 1).length(), fresh = locks.fresh || jumped, ease = fresh ? 1 : dt <= 0 ? 0 : 1 - Math.exp(-dt * 18), tp = locks.tp ||= new Float32Array((LN + 1) * 3); locks.fresh = false;
+    locks.list.forEach((k, li) => {
+      const e = k.e, seg = k.len * S / LN, bend = 0.25 + k.v * 0.06, loc = k.loc, cols = k.front || Math.abs(k.sd) > 0.6 ? locks.head : locks.cols;      // the outer locks trail over the arms, not round them
+      p.copy(k.root).applyMatrix4(hm); d.copy(k.dir).transformDirection(hm);
+      q.copy(p).applyMatrix4(inv); loc[0] = q.x; loc[1] = q.y; loc[2] = q.z;
+      for (let i = 1; i <= LN; i++) {
+        const s = i / LN, body = 0.3 + 0.7 * s, own = 1 + k.v * 0.1 * body, fp = k.sd * 1.3 + k.v * 4.0, fl = k.v * 1.2, rt = 1 + k.v * 0.5;      // every lock keeps its own time, so they never beat together
+        const reach = k.front ? 0.35 + 0.6 * s : lerp(0.02 + 0.98 * Math.pow(s, 1.5), 0.22 + 0.83 * s, e);
+        const td = t - s * 0.35, g0 = 0.6 * Math.sin(td * 4.1) + 0.4 * Math.sin(td * 6.7 + 1.9), g1 = 0.6 * Math.sin(td * 3.3 + 1) + 0.4 * Math.sin(td * 5.3), g2 = 0.6 * Math.sin(td * 2.9 + 0.5) + 0.4 * Math.sin(td * 5.7 + 0.8);      // gusts run down the hair from the roots
+        const flag = 0.75 * Math.sin(t * 6.1 * rt - s * 4.6 + fp) + 0.25 * Math.sin(t * 9.7 - s * 6.2 + fp * 2.0 + 1.0);
+        const snake = 0.75 * Math.sin(t * 4.9 * (2 - rt) - s * 4.2 + fl + 2.0) + 0.25 * Math.sin(t * 8.3 - s * 5.8 + fl * 1.7);
+        const sway = (snake * 0.07 * (0.15 + 0.85 * s) + (cross + 0.15 * g2) * body) * (1 - 0.6 * e) + Math.sin(t * 5.9 - s * 3.4 + k.ph) * 0.03 * (0.25 + 0.75 * s) * (1 + e) + k.sd * lerp(0.04 - 0.2 * s, 0.06 - 0.03 * s, e);
+        const lift = flag * 0.07 * Math.pow(s, 0.6) + (0.04 + 0.13 * g0) * body + k.v * 0.05 * s + (0.06 - 0.5 * k.y0) * s;      // the top layer lifts clear of the layers lying on her back
+        f.set(0, -0.34 * (1 - 0.15 * s * m) + lift * m, 0).addScaledVector(W3.back, 0.85 * reach * gust * own * (1 + 0.22 * g1) * m).addScaledVector(W3.side, sway * m).normalize();
+        q.copy(p); d.lerp(f, bend).normalize(); p.addScaledVector(d, seg);
+        for (const col of cols) { const dist = col.shape.calculateCollision(col.colliderMatrix, p, 0.014 * S, c); if (dist < 0) p.addScaledVector(c, -dist); }
+        n.copy(p).applyMatrix4(hinv);                                                                         // the hair lies on the skull down to the nape before it leaves the head
+        if (n.y > -0.02 && n.z < 0.04) { const zz = n.z + 0.008, r = Math.hypot(n.x, zz), y = n.y;
+          const R = ((y > 0.16 ? 0.110 - (y - 0.16) * 0.6 : y > 0.08 ? lerp(0.125, 0.110, (y - 0.08) / 0.08) : lerp(0.134, 0.125, Math.max(0, y) / 0.08)) * (1 - 0.08 * n.x * n.x / (r * r + 1e-6)) + 0.004) * THREE.MathUtils.smoothstep(y, -0.02, 0.01);
+          if (r < R && r > 1e-4) { const g = R / r; n.x *= g; n.z = zz * g - 0.008; p.copy(n).applyMatrix4(hm); } }
+        d.subVectors(p, q).normalize(); p.copy(q).addScaledVector(d, seg);                                   // pushed clear of the body, the lock keeps its length
+        q.copy(p).applyMatrix4(inv); if (q.z > loc[2] + 0.01) { q.z = loc[2] + 0.01; p.copy(q).applyMatrix4(root.matrixWorld); }          // no lock swings forward of its own root, against the wind
+        const amp = S * Math.pow(s, 1.15) * m * (0.65 + 0.35 * Math.sin(t * 1.7 * rt + k.ph)), wv = t * 6.3 * rt - s * (6.5 + k.v * 3.5) + fp;      // a wave runs down every lock, swelling and fading, so it is an S and never a spoke
+        q.y += 0.042 * amp * (1 + 0.5 * e) * Math.sin(wv); q.x += 0.032 * amp * (1 + 0.8 * e) * Math.sin(t * 5.2 * (2 - rt) - s * 5.4 + fl + 1.7 + k.ph * 0.3);
+        const sw = S * Math.pow(s, 0.9) * m;                                                                  // and the whole head of hair rides the same slow swell, roots first
+        q.y += sw * (0.04 * Math.sin(t * 3.9 - s * 2.6 + k.v * 0.6) + 0.025 * Math.sin(t * 2.3 - s * 1.8 + 1.3)); q.x += sw * (0.035 * Math.sin(t * 3.1 - s * 2.2 + 0.7 + k.v * 0.5) + 0.02 * Math.sin(t * 1.9 - s * 1.5));
+        tp[i * 3] = q.x; tp[i * 3 + 1] = q.y; tp[i * 3 + 2] = q.z;
+      }
+      tp[0] = loc[0]; tp[1] = loc[1]; tp[2] = loc[2];
+      for (let pass = 0; pass < 2; pass++) for (let i = 1, px = tp[0], py = tp[1], pz = tp[2]; i < LN; i++) {         // where the body pushed a lock aside, the kink is eased out along its length
+        const o = i * 3, x = tp[o], y = tp[o + 1], z = tp[o + 2];
+        tp[o] = 0.25 * px + 0.5 * x + 0.25 * tp[o + 3]; tp[o + 1] = 0.25 * py + 0.5 * y + 0.25 * tp[o + 4]; tp[o + 2] = 0.25 * pz + 0.5 * z + 0.25 * tp[o + 5]; px = x; py = y; pz = z;
+      }
+      for (let i = 1; i <= LN; i++) { const o = i * 3, a = ease === 1 ? 1 : ease * (1 - 0.45 * i / LN);            // the ends trail a moment behind the roots
+        loc[o] += (tp[o] - loc[o]) * a; loc[o + 1] += (tp[o + 1] - loc[o + 1]) * a; loc[o + 2] += (tp[o + 2] - loc[o + 2]) * a;
+      }
+      b.copy(k.tan).transformDirection(hm).transformDirection(inv); const base = li * (LN + 1) * 4, sn = L3.sn ||= new THREE.Vector3(); sn.copy(k.nrm).transformDirection(hm).transformDirection(inv);      // one soft normal for the whole lock: the light falls across the head of hair, not in patches along it
+      for (let i = 0; i <= LN; i++) {
+        const s = i / LN, o = i * 3, i0 = Math.max(0, i - 1) * 3, i1 = Math.min(LN, i + 1) * 3;
+        tg.set(loc[i1] - loc[i0], loc[i1 + 1] - loc[i0 + 1], loc[i1 + 2] - loc[i0 + 2]).normalize();
+        n.copy(b).addScaledVector(tg, -b.dot(tg)); if (n.lengthSq() < 1e-4) n.set(1, 0, 0); n.normalize(); up.crossVectors(n, tg).normalize();
+        const open = THREE.MathUtils.smoothstep(s, 0, 0.4), w = k.w * S * (Math.abs(k.sd) > 0.7 ? 1.1 - 0.1 * open : 1.6 - 0.6 * open) * Math.pow(1 - Math.pow(s, 2.4), 0.8) * 0.5, th = w * (0.3 + 0.47 * open);      // broad and flat on the scalp, a rounded lock further down, a point at the end
+        for (let cI = 0; cI < 4; cI++) { const ax = cI % 2 ? up : n, sg = cI < 2 ? 1 : -1, r = cI % 2 ? th : w, vi = base + i * 4 + cI;
+          P.setXYZ(vi, loc[o] + ax.x * sg * r, loc[o + 1] + ax.y * sg * r, loc[o + 2] + ax.z * sg * r); Nn.setXYZ(vi, sn.x + ax.x * sg * 0.35, sn.y + ax.y * sg * 0.35, sn.z + ax.z * sg * 0.35);
+          const sh = k.dark * (cI % 2 ? ((ax.x * sn.x + ax.y * sn.y + ax.z * sn.z) * sg > 0 ? 1 : 0.72) : 0.88); C.setXYZ(vi, sh, sh, sh); }                 // faces turned towards her back are the inside of the hair: darker
+      }
+    });
+    P.needsUpdate = true; Nn.needsUpdate = true; C.needsUpdate = true;
   }
   let lastT = 0, moving = 0, still = false;          // still: a freeze-frame keeps the wind of the ride
   // points a two-bone chain at a world-space target and returns the lower bone's world rotation in Q.p
@@ -315,12 +397,14 @@ export function buildRider() {
     // hair in the wind. A spring bone only knows one outside force ("gravity"), so each joint gets its own: real gravity,
     // the headwind of riding (weak at the sheltered roots, strong at the ends), and a ripple that runs from root to tip.
     // The locks share most of that ripple, so they swing as a body of hair; each adds a little of its own.
-    const sbm = vrm.springBoneManager;
+    const sbm = vrm.springBoneManager; let gust = 1, cross = 0;
+    const G = W3.gusts || (W3.gusts = [0, 0, 0]);                 // slow, uneven gusts that the whole head of hair answers together: lift, strength, side
+    G[0] = 0.6 * Math.sin(t * 4.1) + 0.4 * Math.sin(t * 6.7 + 1.9); G[1] = 0.6 * Math.sin(t * 3.3 + 1.0) + 0.4 * Math.sin(t * 5.3); G[2] = 0.6 * Math.sin(t * 2.9 + 0.5) + 0.4 * Math.sin(t * 5.7 + 0.8);
     if (sbm) {
       W3.back.set(0, 0, -1).applyQuaternion(Q.r); W3.side.set(1, 0, 0).applyQuaternion(Q.r);
       B.head.getWorldQuaternion(Q.f); W3.hs.set(1, 0, 0).applyQuaternion(Q.f); W3.hb.set(0, 0, -1).applyQuaternion(Q.f);          // the head's own sideways and backwards
       if (!hair.length) {
-        sbm.reset(); splitLocks(); sbm.setInitState();
+        sbm.reset(); splitLocks(); buildLocks(); sbm.setInitState();
         const len = {}, lat = {}, fwd = {}; let far = 1e-6;
         B.head.getWorldPosition(W3.a);
         for (const j of sbm.joints) {
@@ -337,32 +421,32 @@ export function buildRider() {
           h.e = h.long ? clamp((fwd[h.c] / far + 0.9) / 0.9, 0, 1) : 0;     // how open to the wind its root is: 1 at the temples, 0 behind the head
           const r1 = Math.sin(h.id * 12.9898) * 43758.5453, r2 = Math.sin(h.id * 78.233) * 12543.123;
           h.ph = (r1 - Math.floor(r1)) * 6.283; h.v = (r2 - Math.floor(r2)) - 0.5;      // its own phase and character
-          if (h.long && h.d === 2) h.j.bone.scale.setScalar(1 + h.v * 0.36);            // and its own length, so the ends do not line up
+          if (h.long && h.d === 1) h.j.bone.scale.setScalar(0.002);      // the curve locks are the back hair now: the old cards there shrink to stubs under their roots            // its own length; the cards down the back are kept short, as an under-layer for the locks drawn over them
           if (h.e > 0.9) h.j.colliderGroups = h.j.colliderGroups.filter(g => g.colliders.every(c => /Head|Neck/.test(c.parent?.name || '')));      // the temple locks hang in front of the shoulders at rest; the wind must be free to carry them back over
         }
       }
-      const gust = 0.87 + 0.09 * Math.sin(t * 0.83) + 0.06 * Math.sin(t * 2.1 + 1.3) + 0.04 * Math.sin(t * 4.7);          // the air is never steady
-      const cross = 0.05 + 0.06 * Math.sin(t * 0.41) + 0.03 * Math.sin(t * 1.27 + 2.0) - steerAngle * 0.5;                     // slow side drift, and swing-out in bends
+      gust = 0.87 + 0.09 * Math.sin(t * 0.83) + 0.06 * Math.sin(t * 2.1 + 1.3) + 0.04 * Math.sin(t * 4.7);          // the air is never steady
+      cross = 0.06 * Math.sin(t * 0.41) + 0.03 * Math.sin(t * 1.27 + 2.0) - steerAngle * 0.5;                     // slow side drift, and swing-out in bends
       for (const h of hair) {
         const k = h.k, st = h.j.settings, m = moving;
         if (h.long) {
           const e = h.e * h.e * h.e, body = 0.3 + 0.7 * k, own = 1 + h.v * 0.3 * body;        // own: every lock rides the wind a little differently along its whole length
           const reach = lerp(0.07 + 0.93 * Math.pow(k, 1.5), 0.34 + 0.52 * k, e);       // the head and back shelter the roots behind, so the hair falls at the nape before it lifts; the temple locks take the wind from the root
-          const blow = 0.7 * reach * gust * own * m;
-          const fp = h.sd * 1.3 + h.v * 1.2;                                              // the hair flaps like a flag: one wave runs from the scalp to the ends, growing as it goes, and every lock rides it a little out of step
-          const flag = 0.7 * Math.sin(t * 6.5 - k * 7.0 + fp) + 0.3 * Math.sin(t * 10.3 - k * 10.0 + fp * 2.0 + 1.0);
-          const snake = 0.7 * Math.sin(t * 5.1 - k * 6.0 + fp + 2.0) + 0.3 * Math.sin(t * 8.3 - k * 9.0 + fp * 1.7);
-          const sway = (snake * 0.1 * (0.15 + 0.85 * k) + cross * body) * (1 - 0.6 * e) * m
-            + Math.sin(t * 5.9 - k * 3.4 + h.ph) * 0.05 * (0.25 + 0.75 * k) * (1 + e) * m                                    // each lock adds a flick of its own
+          const blow = 0.7 * reach * gust * own * (1 + 0.15 * G[1]) * m;
+          const fp = h.sd * 1.3 + h.v * 2.2;                                              // the hair flaps like a flag: one wave runs from the scalp to the ends, growing as it goes, and every lock rides it a little out of step
+          const flag = 0.75 * Math.sin(t * 6.1 - k * 4.6 + fp) + 0.25 * Math.sin(t * 9.7 - k * 6.2 + fp * 2.0 + 1.0);
+          const snake = 0.75 * Math.sin(t * 4.9 - k * 4.2 + fp + 2.0) + 0.25 * Math.sin(t * 8.3 - k * 5.8 + fp * 1.7);
+          const sway = (snake * 0.07 * (0.15 + 0.85 * k) + (cross + 0.07 * G[2]) * body) * (1 - 0.6 * e) * m
+            + Math.sin(t * 5.9 - k * 3.4 + h.ph) * 0.075 * (0.25 + 0.75 * k) * (1 + e) * m                                    // each lock adds a flick of its own
             + h.sd * lerp(0.05 - 0.15 * k, 0.07 - 0.05 * k, e) * m;                                                         // the air parts round the head and closes again in its wake
-          const lift = (flag * 0.2 * Math.pow(k, 0.8) + 0.03 * body + Math.sin(t * 8.9 - k * 5.0 + h.ph * 1.7) * 0.03 * k + h.v * 0.1 * k) * m;
+          const lift = (flag * 0.13 * Math.pow(k, 0.8) + (0.03 + 0.11 * G[0]) * body + h.v * 0.1 * k) * m;
           W3.wind.set(0, -0.34 * (1 - 0.15 * k * m) + lift, 0).addScaledVector(W3.back, blow).addScaledVector(W3.side, sway);
           st.stiffness = h.s0 * (0.42 - 0.24 * k) * (1 - 0.4 * e * m) * (1 - h.v * 0.4);  // supple towards the ends,
           st.dragForce = h.drag * (0.8 + 0.3 * k);                                      // but the ends are damped so they curve, not whip
         } else {                                                                        // the fringe under the hat brim breathes as one, each spike a little apart
-          const f = Math.sin(t * 4.3) * 0.6 + Math.sin(t * 6.7 + h.ph) * 0.4;
-          W3.wind.set(0, -0.3 + (0.06 + 0.07 * Math.sin(t * 5.1 + h.ph * 0.6)) * m, 0).addScaledVector(W3.back, 0.12 * gust * m).addScaledVector(W3.side, (f * 0.15 + cross * 0.5) * m);
-          st.stiffness = h.s0 * 0.24;
+          const f = Math.sin(t * 3.4 + h.sd) * 0.6 + Math.sin(t * 5.3 + h.ph) * 0.4;
+          W3.wind.set(0, -0.3 + (0.07 + 0.07 * Math.sin(t * 3.9 + h.ph * 0.6)) * m, 0).addScaledVector(W3.back, 0.2 * gust * m).addScaledVector(W3.side, (f * 0.3 + cross * 0.5) * m);
+          st.stiffness = h.s0 * 0.14;
         }
         const pw = W3.wind.length();
         st.gravityDir.copy(W3.wind).multiplyScalar(1 / pw); st.gravityPower = pw;
@@ -370,18 +454,20 @@ export function buildRider() {
     }
     const em = vrm.expressionManager; if (em) { const b = t % 4.3; em.setValue('blink', b < 0.14 ? Math.sin(b / 0.14 * Math.PI) : 0); }
     root.getWorldPosition(W3.now);
-    if (W3.now.distanceToSquared(W3.last) > 9) { vrm.update(0); sbm?.reset(); for (let i = 0; i < 45; i++) vrm.update(1 / 30); }      // after a jump cut, let the hair settle into the wind
+    const jumped = W3.now.distanceToSquared(W3.last) > 9;
+    if (jumped) { vrm.update(0); sbm?.reset(); for (let i = 0; i < 45; i++) vrm.update(1 / 30); }      // after a jump cut, let the hair settle into the wind
     else vrm.update(dt);
     W3.last.copy(W3.now);
     // no lock may fold: each joint bends only so far from its rest pose, less towards the tip, and never against the joint before it
     let pc = -1;
     for (const h of hair) if (h.long) {
       const q = h.j.bone.quaternion; Q.i.copy(h.q0).invert().multiply(q); if (Q.i.w < 0) Q.i.set(-Q.i.x, -Q.i.y, -Q.i.z, -Q.i.w);      // the bend at this joint
-      let ang = 2 * Math.acos(Math.min(1, Q.i.w)), want = Math.min(ang, h.d === 1 ? 0.75 : Math.max(0.22, 0.6 - 0.09 * (h.d - 2)));
-      if (h.id === pc && h.d > 2 && Q.i.x * W3.bend.x + Q.i.y * W3.bend.y + Q.i.z * W3.bend.z < 0) want *= 0.75;                         // a zigzag
+      let ang = 2 * Math.acos(Math.min(1, Q.i.w)), want = Math.min(ang, h.d === 1 ? 0.75 : Math.max(0.18, 0.6 - 0.12 * (h.d - 2)));
+      if (h.id === pc && h.d > 2 && Q.i.x * W3.bend.x + Q.i.y * W3.bend.y + Q.i.z * W3.bend.z < 0) want *= 0.4;                         // a zigzag
       if (want < ang - 1e-4) { q.copy(Q.f.copy(h.q0).slerp(q, want / ang)); Q.i.copy(h.q0).invert().multiply(q); if (Q.i.w < 0) Q.i.set(-Q.i.x, -Q.i.y, -Q.i.z, -Q.i.w); }
       W3.bend.set(Q.i.x, Q.i.y, Q.i.z); pc = h.id;
     }
+    if (sbm) updateLocks(t, dt, gust, cross, moving, jumped, sbm, G);
   }
 
   // --- two-bone IK: returns the middle joint
