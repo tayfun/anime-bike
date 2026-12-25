@@ -155,7 +155,38 @@ export function sway(material, amp, freq = 1.2, pow = 2, hNorm = 1) {
  * Instanced meshes from a list of {m: Matrix4, c?: Color}, split into ground cells so that
  * the renderer can skip the cells outside the camera, the shadow box and the paddy mirror.
  */
-export function instanced(geo, material, list, { cast = false, receive = false, cell = 64 } = {}) {
+// distance management for instanced scenery: each bucket can swap to a lighter mesh and drop out altogether
+export const LODS = [];
+const _lv = new THREE.Vector3();
+export function updateLOD(cam) {
+  for (const L of LODS) {
+    const d = _lv.copy(L.c).sub(cam).length() - L.r, on = !L.far || d < L.far;
+    if (L.lo) { const nr = d < L.at; L.im.visible = on && nr; L.lo.visible = on && !nr; } else L.im.visible = on;
+  }
+}
+// the paddy reflection is small and rippled: it is drawn with the light meshes throughout
+export function reflectLOD(on) {
+  for (const L of LODS) if (L.lo) {
+    if (on) { L.keep = L.im.visible; L.keepLo = L.lo.visible; L.lo.visible = L.keep || L.keepLo; L.im.visible = false; }
+    else { L.im.visible = L.keep; L.lo.visible = L.keepLo; }
+  }
+}
+// shrinks instances to nothing between 72% and 100% of `far`, so a bucket can be dropped there without a pop
+export function fadeFar(material, far) {
+  const prev = material.onBeforeCompile, prevKey = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (sh, rn) => {
+    if (prev) prev(sh, rn);
+    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `
+      #ifdef USE_INSTANCING
+        transformed *= 1.0 - smoothstep(${(far * 0.72).toFixed(1)}, ${far.toFixed(1)}, distance(cameraPosition, instanceMatrix[3].xyz));
+      #endif
+      #include <project_vertex>`);
+  };
+  material.customProgramCacheKey = () => prevKey() + 'fadeFar' + far;
+  return material;
+}
+// far: drop buckets beyond this distance; layer 1: small ground clutter the paddy mirror skips; lod: { geo, at, material? }
+export function instanced(geo, material, list, { cast = false, receive = false, cell = 64, far = 0, layer = 0, lod = null } = {}) {
   const group = new THREE.Group(), buckets = new Map(), p = new THREE.Vector3();
   for (const it of list) {
     p.setFromMatrixPosition(it.m);
@@ -170,7 +201,16 @@ export function instanced(geo, material, list, { cast = false, receive = false, 
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.castShadow = cast; im.receiveShadow = receive;
     im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;      // room for wind sway
+    if (layer) im.layers.set(layer);
     group.add(im);
+    let lo = null;
+    if (lod) {
+      lo = new THREE.InstancedMesh(lod.geo, lod.material || material, items.length);
+      lo.instanceMatrix = im.instanceMatrix; lo.instanceColor = im.instanceColor; lo.boundingSphere = im.boundingSphere;
+      lo.receiveShadow = receive; lo.visible = false; if (layer) lo.layers.set(layer);
+      group.add(lo);
+    }
+    if (far || lo) LODS.push({ im, lo, c: im.boundingSphere.center, r: im.boundingSphere.radius, far, at: lod ? lod.at : 0 });
   }
   return group;
 }

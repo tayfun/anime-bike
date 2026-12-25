@@ -1,7 +1,7 @@
 // Cherry trees, bamboo, forest, flowers, grass and falling petals.
 import * as THREE from 'three';
 import * as W from './world.js';
-import { U, mat, part, merged, cyl, instanced, canvasTex, sway, blobGeo, taperTube, mottle } from './kit.js';
+import { U, mat, part, merged, cyl, instanced, canvasTex, sway, blobGeo, taperTube, mottle, fadeFar } from './kit.js';
 import { FOG } from './scenery.js';
 
 const { lerp, sm, fbm, noise, ZONES } = W;
@@ -137,6 +137,10 @@ export function buildSakura(scene) {
     bc[i * 3] = lerp(0.80, 0.97, t); bc[i * 3 + 1] = lerp(0.40, 0.68, t); bc[i * 3 + 2] = lerp(0.54, 0.78, t);
   }
   bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); bm.vertexColors = true;
+  const bgLow = blobGeo(0, 0.55, 1.3, noise);
+  { const lp = bgLow.attributes.position, lc = new Float32Array(lp.count * 3);
+    for (let i = 0; i < lp.count; i++) { const t = sm(-0.9, 0.7, lp.getY(i)); lc[i * 3] = lerp(0.80, 0.97, t); lc[i * 3 + 1] = lerp(0.40, 0.68, t); lc[i * 3 + 2] = lerp(0.54, 0.78, t); }
+    bgLow.setAttribute('color', new THREE.BufferAttribute(lc, 3)); }
   { // the canopy cores carry the same painted blossom, so nothing smooth shows between the sprays
     const coreTex = sprayTex.clone(); coreTex.wrapS = coreTex.wrapT = THREE.RepeatWrapping; coreTex.needsUpdate = true;
     const base = bm.onBeforeCompile;
@@ -151,14 +155,15 @@ export function buildSakura(scene) {
         if (sp.a < 0.5) discard;
         diffuseColor.rgb = sp.rgb * (0.55 + 0.6 * diffuseColor.rgb) * (gl_FrontFacing ? 1.0 : 0.74); }`);
     };
-    bm.side = THREE.DoubleSide;
     bm.customProgramCacheKey = () => 'sakuraCore';
   }
-  scene.add(instanced(bg, bm, blobs, { cast: true, receive: true }));
+  scene.add(instanced(bg, bm, blobs, { cast: true, receive: true, lod: { geo: bgLow, at: 75 } }));
   const fm = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: sprayTex, alphaTest: 0.5, emissive: 0xff9fc0, emissiveIntensity: 0.18 });
   const petal = new THREE.CircleGeometry(0.08, 6); petal.scale(1, 0.7, 1);
   const card = merged([new THREE.PlaneGeometry(1, 1), new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2)]);
-  scene.add(instanced(card, fm, fluff));
+  // every other blossom card thins out with distance; the rest carry the canopy's outline
+  scene.add(instanced(card, fm, fluff.filter((f, i) => i % 2 === 0)));
+  scene.add(instanced(card, fadeFar(fm.clone(), 95), fluff.filter((f, i) => i % 2 === 1), { far: 95, layer: 1 }));
 
   // petals on the ground
   const ground = [];
@@ -168,7 +173,7 @@ export function buildSakura(scene) {
     const y = Math.abs(off) < 1.7 ? p.y + 0.035 : W.height(p.x, p.z) + 0.04;
     ground.push({ m: mat(p.x, y, p.z, r() * 6.283, 0.3 + r() * 0.3, undefined, undefined, -Math.PI / 2 + (r() - 0.5) * 0.2), c: new THREE.Color(pinks[r() * 4 | 0]) });
   }
-  scene.add(instanced(petal, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xffd9e6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), ground));
+  scene.add(instanced(petal, fadeFar(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xffd9e6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 100), ground, { far: 100, layer: 1 }));
 
   // petals in the air
   const n = 9000, base = new Float32Array(n * 3), rnd = new Float32Array(n * 4);
@@ -249,8 +254,9 @@ export function buildBamboo(scene) {
   const sMat = sway(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }), 0.035, 0.9, 2, 1);
   { const near = [], far = []; for (const k of stalks) { p.setFromMatrixPosition(k.m); (W.info(p.x, p.z).d < 7 ? near : far).push(k); }          // deep in the grove the floor is in even shade
     scene.add(instanced(stalkGeo, sMat, near, { cast: true, receive: true })); scene.add(instanced(stalkGeo, sMat, far, { receive: true })); }
-  const lMat = sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x3d6a1c, emissiveIntensity: 0.35 }), 0.12, 1.4, 1, 1);
-  scene.add(instanced(leafGeo, lMat, leaves));
+  const mkLeaf = () => sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x3d6a1c, emissiveIntensity: 0.35 }), 0.12, 1.4, 1, 1), lMat = mkLeaf();
+  scene.add(instanced(leafGeo, lMat, leaves.filter((l, i) => i % 2 === 0)));
+  scene.add(instanced(leafGeo, fadeFar(mkLeaf(), 150), leaves.filter((l, i) => i % 2 === 1), { far: 150, layer: 1 }));
   scene.add(instanced(leafGeo, lMat, leavesNear, { cast: true }));
 
   // low cane fence on both sides of the path: posts with two rails
@@ -376,9 +382,22 @@ export function buildForest(scene) {
     part(c1, 0x5a9a3e, mat(0, 3.6, 0, 0, 2.1, 1.7, 2.1)), part(c2, 0x6fae45, mat(1.1, 4.4, 0.4, 1, 1.5, 1.3, 1.5)),
     part(c2, 0x4c8a3a, mat(-1.0, 3.2, -0.6, 2, 1.6, 1.3, 1.6)), part(c1, 0x7ab84c, mat(0.1, 5.0, -0.5, 3, 1.3, 1.1, 1.3)),
   ]);
+  // lighter crowns for trees a long way off
+  const d1 = blobGeo(0, 0.25, 2.2, noise), d2 = blobGeo(0, 0.25, 6.1, noise);
+  const broadLow = merged([
+    part(cyl(0.2, 0.3, 2.4, 4), 0x4c3828, mat(0, 1.2, 0)),
+    part(d1, 0x5a9a3e, mat(0, 3.6, 0, 0, 2.2, 1.8, 2.2)), part(d2, 0x6fae45, mat(1.1, 4.4, 0.4, 1, 1.6, 1.4, 1.6)),
+    part(d2, 0x4c8a3a, mat(-1.0, 3.2, -0.6, 2, 1.7, 1.4, 1.7)), part(d1, 0x7ab84c, mat(0.1, 5.0, -0.5, 3, 1.4, 1.2, 1.4)),
+  ]);
+  const coniferLow = merged([
+    part(cyl(0.11, 0.2, 1.9, 4), 0x7a5f4a, mat(0, 0.9, 0)),
+    part(new THREE.ConeGeometry(1.85, 2.6, 7), 0x2f6b3a, mat(0, 2.6, 0)),
+    part(new THREE.ConeGeometry(1.45, 2.5, 7), 0x377541, mat(0.1, 4.0, 0, 1)),
+    part(new THREE.ConeGeometry(1.0, 2.8, 6), 0x418249, mat(0, 5.6, 0.1, 2)),
+  ]);
   [conifer, broad].forEach((g, k) => {
-    scene.add(instanced(g, mLeaf, near[k], { cast: true, receive: true }));
-    scene.add(instanced(k ? broadFar : g, m, far[k], { cell: 96 }));
+    scene.add(instanced(g, mLeaf, near[k], { cast: true, receive: true, lod: k ? { geo: broadFar, at: 110 } : null }));
+    scene.add(instanced(k ? broadFar : g, m, far[k], { cell: 96, lod: { geo: k ? broadLow : coniferLow, at: 170 } }));
   });
 }
 
@@ -433,7 +452,7 @@ export function buildMeadow(scene) {
     if (h > 1.3 && r() < 0.3) grass.push({ m: mat(p.x, h - 0.03, p.z, r() * 6.283, 0.9 + r() * 0.9), c: col(0.17 + r() * 0.04, 0.42, 0.5 + r() * 0.12) });
     else if (r() < 0.5) { const s = 0.03 + r() * r() * 0.12; pebbles.push({ m: mat(p.x, h + s * 0.2, p.z, r() * 6.283, s, s * 0.55, s * (0.7 + r() * 0.6)), c: col(0.08 + r() * 0.06, 0.12, 0.42 + r() * 0.4) }); }
   }
-  scene.add(instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9 }), pebbles, { receive: true }));
+  scene.add(instanced(new THREE.IcosahedronGeometry(1, 1), fadeFar(new THREE.MeshStandardMaterial({ roughness: 0.9 }), 80), pebbles, { receive: true, far: 80, layer: 1 }));
   // drifts of meadow flowers on the open lawns by the temples and the coast
   for (let i = 0; i < 520; i++) {
     const u = r() < 0.5 ? lerp(ZONES.temple[0] + 0.03, ZONES.temple[1], r()) : lerp(ZONES.coast[0], 0.995, r());
@@ -445,12 +464,15 @@ export function buildMeadow(scene) {
       flowers.push({ m: mat(x, h + 0.14, z, r() * 6.283, 0.03 + r() * 0.02), c: new THREE.Color(hue) });
     }
   }
-  scene.add(instanced(tuft, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.03, 2.0, 1.5, 0.25), grass, { receive: true }));
-  scene.add(instanced(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ emissive: 0x555555 }), flowers));
+  scene.add(instanced(tuft, fadeFar(sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.03, 2.0, 1.5, 0.25), 120), grass, { receive: true, far: 120, layer: 1 }));
+  scene.add(instanced(new THREE.IcosahedronGeometry(1, 0), fadeFar(new THREE.MeshLambertMaterial({ emissive: 0x555555 }), 150), flowers, { far: 150, layer: 1 }));
 
   // nanohana (rapeseed) field between the cherry avenue and Fuji
   const stem = merged([blade(0, 0.05, 0.7, 0x5c9a34), blade(2.1, -0.06, 0.62, 0x6aa63c), blade(4.2, 0.03, 0.75, 0x5c9a34),
     ...[[0.05, 0.72, 0, 0xffd91a, 0.085], [-0.07, 0.62, 0.05, 0xffe75a, 0.075], [0.02, 0.6, -0.08, 0xffc800, 0.07], [0.1, 0.56, 0.07, 0xffe04a, 0.06], [-0.03, 0.5, -0.02, 0xa8c93a, 0.06]].map(([x, y, z, c, s], i) => part(new THREE.OctahedronGeometry(s, 0), c, mat(x, y, z, i, 1, 1.7, 1)))]);
+  // seen from far off a stem is two blades and two bigger flower heads
+  const stemLow = merged([blade(0.6, 0.05, 0.7, 0x5c9a34), blade(3.4, -0.06, 0.66, 0x6aa63c),
+    part(new THREE.TetrahedronGeometry(1), 0xffd91a, mat(0.04, 0.68, 0.02, 0.4, 0.13)), part(new THREE.TetrahedronGeometry(1), 0xffe04a, mat(-0.05, 0.56, -0.03, 1.9, 0.12))]);
   const field = [], [s0, s1] = ZONES.sakura;
   for (let i = 0; i < 44000; i++) {
     const u = lerp(s0 - 0.01, s1 + 0.004, r()), off = 8.5 + r() * 40;
@@ -461,5 +483,5 @@ export function buildMeadow(scene) {
     const s = 0.9 + r() * 0.7;
     field.push({ m: mat(p.x, W.height(p.x, p.z) - 0.03, p.z, r() * 6.283, s), c: col(0, 0, 0.82 + r() * 0.18) });
   }
-  scene.add(instanced(stem, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x4a4000, emissiveIntensity: 0.5 }), 0.07, 1.8, 1.5, 0.7), field));
+  scene.add(instanced(stem, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x4a4000, emissiveIntensity: 0.5 }), 0.07, 1.8, 1.5, 0.7), field, { lod: { geo: stemLow, at: 55 } }));
 }

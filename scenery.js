@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import * as W from './world.js';
-import { U, mat, part, merged, box, instanced, canvasTex, sway, SKY_GLSL, blobGeo } from './kit.js';
+import { U, mat, part, merged, box, instanced, canvasTex, sway, SKY_GLSL, blobGeo, fadeFar, reflectLOD } from './kit.js';
 
 const { lerp, sm, fbm, noise } = W;
 const C = new THREE.Color(), C2 = new THREE.Color();
@@ -120,7 +120,7 @@ export function buildSky(scene) {
     side: THREE.BackSide, depthWrite: false, fog: false,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5200, 48, 24), m);
-  sky.frustumCulled = false; sky.renderOrder = -10;
+  sky.frustumCulled = false; sky.renderOrder = 50;          // drawn after the land, so only the sky that shows is shaded
   scene.add(sky);
   return sky;
 }
@@ -252,12 +252,12 @@ export function buildPaddies(scene) {
     vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
       void main(){ vUv = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`uniform vec3 color; uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 fogColor; uniform float fogDensity;
-      varying vec4 vUv; varying vec3 vW;
+      varying vec4 vUv; varying vec3 vW; uniform float uMirror;
       void main(){
         float dist = distance(cameraPosition, vW);
         vec2 rip = vec2(sin(vW.x*0.6 + uTime*1.1) + sin(vW.z*0.8 - uTime*0.9 + vW.x*0.3), cos(vW.z*0.7 + uTime*1.3) + sin(vW.x*0.9 + uTime*0.7));
         vec4 uv = vUv; uv.xy += rip * 0.0016 * uv.w / (1.0 + dist*0.03); uv.x = clamp(uv.x, 0.002 * uv.w, 0.998 * uv.w); uv.y = clamp(uv.y, 0.012 * uv.w, 0.998 * uv.w);
-        vec3 refl = texture2DProj(tDiffuse, uv).rgb;
+        vec3 refl = mix(vec3(0.62, 0.75, 0.90), texture2DProj(tDiffuse, uv).rgb, uMirror);
         vec3 V = normalize(cameraPosition - vW);
         float fres = 0.22 + 0.78 * pow(1. - max(V.y, 0.), 2.2);
         vec3 c = mix(color, refl, fres);
@@ -265,10 +265,36 @@ export function buildPaddies(scene) {
         gl_FragColor = vec4(mix(c, fogColor, f), 1.0);
       }`,
   };
-  const water = new Reflector(new THREE.PlaneGeometry(P.x1 - P.x0 + 8, P.z1 - P.z0 + 8), { textureWidth: 1024, textureHeight: 576, color: 0x2f3d33, shader, multisample: 4, clipBias: 0.02 });
+  const water = new Reflector(new THREE.PlaneGeometry(P.x1 - P.x0 + 8, P.z1 - P.z0 + 8), { textureWidth: 832, textureHeight: 468, color: 0x2f3d33, shader, multisample: 0, clipBias: 0.02 });
   water.rotation.x = -Math.PI / 2;
   water.position.set((P.x0 + P.x1) / 2, W.WATER_Y, (P.z0 + P.z1) / 2);
   water.material.uniforms.uTime = U.time; water.material.uniforms.fogColor = FOG.color; water.material.uniforms.fogDensity = FOG.density;
+  // the reflection is only rendered near the fields; further off the water shows plain sky
+  const mirror = water.material.uniforms.uMirror = { value: 1 }, reflect = water.onBeforeRender;
+  let live = true;
+  const clear = (a, b) => {          // no hill between the lens and this bit of water
+    for (let k = 1; k < 8; k++) { const t = k / 8, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (W.height(x, z) > a.y + (b.y - a.y) * t + 0.4) return false; }
+    return true;
+  };
+  const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tp = new THREE.Vector3();
+  water.onBeforeRender = function (...a) { if (live) { this.getReflectionCamera(a[2]).layers.set(0); reflectLOD(true); reflect.apply(this, a); reflectLOD(false); } };
+  water.userData.near = camera => {
+    const cam = camera.position, dx = Math.max(P.x0 - cam.x, 0, cam.x - P.x1), dz = Math.max(P.z0 - cam.z, 0, cam.z - P.z1), d = Math.hypot(dx, dz);
+    mirror.value = 1 - THREE.MathUtils.smoothstep(d, 70, 120);
+    live = mirror.value > 0;
+    if (live) {           // is any of the water actually in front of the lens?
+      camera.updateMatrixWorld(); pm.copy(camera.projectionMatrix); pm.elements[0] *= 0.85; pm.elements[5] *= 0.85;          // a little wider than the lens
+      fr.setFromProjectionMatrix(pm.multiply(camera.matrixWorldInverse));
+      live = false;
+      for (let k = 0; k < 9 && !live; k++) {          // where the middle, edges and corners of the picture meet the water
+        tp.set((k % 3 - 1) * 0.92, ((k / 3 | 0) - 1) * 0.92, 0.5).unproject(camera).sub(cam);
+        const t = tp.y < -1e-4 ? (W.WATER_Y - cam.y) / tp.y : -1, x = cam.x + tp.x * t, z = cam.z + tp.z * t;
+        live = t > 0 && x > P.x0 - 4 && x < P.x1 + 4 && z > P.z0 - 4 && z < P.z1 + 4;
+      }
+      for (let i = 0; i <= 14 && !live; i++) for (let j = 0; j <= 14; j++) if (fr.containsPoint(tp.set(P.x0 + (P.x1 - P.x0) * i / 14, W.WATER_Y, P.z0 + (P.z1 - P.z0) * j / 14)) && clear(cam, tp)) { live = true; break; }
+    }
+    return live;
+  };
   scene.add(water);
 
   // grassy bunds between fields
@@ -298,7 +324,7 @@ export function buildPaddies(scene) {
     }
   }
   const sm2 = sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.02, 2.2, 1.5, 0.24);
-  scene.add(instanced(shootGeo, sm2, shoots));
+  scene.add(instanced(shootGeo, fadeFar(sm2, 140), shoots, { far: 140, layer: 1 }));
 
   // egrets wading in the fields
   const egret = merged([

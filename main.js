@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as W from './world.js';
-import { U } from './kit.js';
+import { U, updateLOD } from './kit.js';
 import { FOG, buildTerrain, buildRoad, buildSky, buildSea, buildFuji, buildPaddies, buildSeaLife } from './scenery.js';
 import { buildSakura, buildBamboo, buildForest, buildMeadow, buildPines } from './flora.js';
 import { buildTemple } from './temple.js';
@@ -20,17 +20,20 @@ renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.info.autoReset = false;       // count the whole frame (shadows, mirror, post) for the debug panel
 renderer.shadowMap.type = THREE.PCFShadowMap;
+// nearest things first, so whatever they hide is rejected by the depth test before it is shaded
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xffffff, 0.0015);
 scene.fog.color = FOG.color.value;
 const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.3, 9000);
+camera.layers.enable(1);          // layer 1: ground clutter, left out of the paddy mirror
 
 // ---- light
 const sun = new THREE.DirectionalLight(0xffdcae, 3.5);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 320 });
+sun.shadow.mapSize.set(3072, 3072);
+Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 320 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.07; sun.shadow.radius = 1.0; sun.shadow.blurSamples = 16; sun.shadow.intensity = 0.84;
 const hemi = new THREE.HemisphereLight(0xe8ead9, 0xb09a68, 1.35);
 scene.add(sun, sun.target, hemi);
@@ -73,7 +76,7 @@ composer.addPass(new ShaderPass({
 let quality = 1;
 function resize() {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-  const pr = Math.min(devicePixelRatio || 1, 1.75) * quality;
+  const pr = Math.min(devicePixelRatio || 1, 1.5) * quality;
   renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
   composer.setPixelRatio(pr); composer.setSize(w, h);
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -147,6 +150,7 @@ canvas.addEventListener('pointerup', () => orbit.drag = null);
 canvas.addEventListener('wheel', e => { if (mode === 'orbit') { e.preventDefault(); orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 2.5, 60); } }, { passive: false });
 
 // ---- per-frame
+let mirrorOn = true;
 let u = 0.004, time = 0, last = performance.now(), frameAvg = 16, slowFrames = 0, autoQuality = true;
 const P = new THREE.Vector3(), T = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), basis = new THREE.Matrix4(), qRoll = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
@@ -209,7 +213,7 @@ function step(dt) {
   sun.target.position.set(Math.round(P.x), P.y, Math.round(P.z));
   sun.position.copy(sun.target.position).addScaledVector(W.SUN, 140);
   // the paddy mirror only needs rendering when it can be seen
-  paddyWater.visible = camera.position.distanceTo(paddyWater.position) < 330;
+  mirrorOn = paddyWater.userData.near(camera); updateLOD(camera.position);
   seaLife(time);
 }
 
@@ -233,7 +237,7 @@ function debugPanel(now, ms) {
       `place      ${PLACES[sh.k][1]}`,
       `camera     ${mode === 'orbit' ? 'free' : (s.fixed ? 'roadside' : 'tracking')}  fov ${camera.fov}`,
       `cam pos    ${c.x.toFixed(0)}, ${c.y.toFixed(1)}, ${c.z.toFixed(0)}`,
-      `speed      ${paused ? 0 : speed} m/s   mirror ${paddyWater.visible ? 'on' : 'off'}`,
+      `speed      ${paused ? 0 : speed} m/s   mirror ${mirrorOn ? 'on' : 'off'}`,
     ].join('\n');
   }
   dbg.frames = 0; dbg.since = now; dbg.worst = 0;
@@ -255,4 +259,4 @@ function frame(now) {
 Promise.race([rider.ready, new Promise(r => setTimeout(r, 25000))]).then(() => requestAnimationFrame(t => { window.__ride.loaded = true; last = t; el('loading').classList.add('done'); frame(t); }));
 
 // test hook: jump to a spot on the loop
-window.__ride = { scene, seek(v) { u = v; lastPlace = -1; }, pause(v) { paused = v; }, auto(v) { autoQuality = v; }, B, shots: SHOTS, info: () => ({ u, shot: findShot(u) }) };
+window.__ride = { scene, renderer, composer, camera, sun, seek(v) { u = v; lastPlace = -1; }, pause(v) { paused = v; }, auto(v) { autoQuality = v; }, B, shots: SHOTS, info: () => ({ u, shot: findShot(u) }) };
