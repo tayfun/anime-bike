@@ -259,4 +259,4 @@ function frame(now) {
 Promise.race([rider.ready, new Promise(r => setTimeout(r, 25000))]).then(() => requestAnimationFrame(t => { window.__ride.loaded = true; last = t; el('loading').classList.add('done'); frame(t); }));
 
 // test hook: jump to a spot on the loop
-window.__ride = { scene, renderer, composer, camera, sun, seek(v) { u = v; lastPlace = -1; }, pause(v) { paused = v; }, auto(v) { autoQuality = v; }, B, shots: SHOTS, info: () => ({ u, shot: findShot(u) }) };
+window.__ride = { scene, renderer, composer, camera, sun, seek(v) { u = v; lastPlace = -1; }, pause(v, still = false) { paused = v; rider.setStill(v && still); }, rider, orbitTo(az, el, dist) { mode = 'orbit'; orbit.az = az; orbit.el = el; orbit.dist = dist; }, auto(v) { autoQuality = v; }, B, shots: SHOTS, info: () => ({ u, shot: findShot(u) }) };

@@ -4,6 +4,7 @@ import { canvasTex } from './kit.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V3(0, 1, 0);
+const { clamp, lerp } = THREE.MathUtils;
 const std = (color, rough = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
 export function buildRider() {
@@ -232,9 +233,48 @@ export function buildRider() {
     } catch (e) { console.warn('character model unavailable, using the built-in figure', e); girl.visible = true; }
   })();
   const HAT = { s: 0.84, y: 0.172, z: -0.005, rx: -0.03 };
-  const HIP = V3(0, 1.095, -0.31), Q = { p: new THREE.Quaternion(), i: new THREE.Quaternion(), r: new THREE.Quaternion(), f: new THREE.Quaternion() }, W3 = { a: V3(), m: V3(), t: V3(), d: V3(), pole: V3(), wind: V3(), last: V3(1e9, 0, 0), now: V3() };
+  const HIP = V3(0, 1.095, -0.31), Q = { p: new THREE.Quaternion(), i: new THREE.Quaternion(), r: new THREE.Quaternion(), f: new THREE.Quaternion() }, W3 = { a: V3(), m: V3(), t: V3(), d: V3(), pole: V3(), wind: V3(), back: V3(), side: V3(), hs: V3(), hb: V3(), bend: V3(), last: V3(1e9, 0, 0), now: V3() }, hair = [];
   const DOWN = V3(0, -1, 0), EUL = new THREE.Euler();
-  let lastT = 0, moving = 0;
+  // The avatar's long hair is some fifty separate cards hung on eight spring chains, so it moves as eight slabs.
+  // Give every card after the first on a chain its own copy of that chain: fifty locks that can part, cross and lift on their own.
+  function splitLocks() {
+    const sbm = vrm.springBoneManager; let mesh = null; vrm.scene.traverse(o => { if (o.isSkinnedMesh && o.name === 'Hair') mesh = o; });
+    const first = sbm.joints.values().next().value; if (!mesh || !first || !mesh.geometry.index) return;
+    const Joint = first.constructor, g = mesh.geometry, pos = g.attributes.position, sw = g.attributes.skinWeight, idx = g.index.array, n = pos.count;
+    const si = new THREE.Uint16BufferAttribute(Array.from(g.attributes.skinIndex.array), 4), sk = mesh.skeleton, bones0 = sk.bones, bones = bones0.slice(), inv = sk.boneInverses.slice();
+    const par = new Int32Array(n).map((_, i) => i), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, join = (a, b) => { par[find(b)] = find(a); };
+    const at = new Map();                                                   // a card is the faces that share corners, counting corners that merely coincide
+    for (let i = 0; i < n; i++) { const key = Math.round(pos.getX(i) * 2e4) + ',' + Math.round(pos.getY(i) * 2e4) + ',' + Math.round(pos.getZ(i) * 2e4); if (at.has(key)) join(at.get(key), i); else at.set(key, i); }
+    for (let i = 0; i < idx.length; i += 3) { join(idx[i], idx[i + 1]); join(idx[i], idx[i + 2]); }
+    const chainOf = bones0.map(b => { const m = /Hair\d+_(\d+)/i.exec(b.name); return m ? +m[1] : 0; }), cards = new Map(), chains = {};
+    for (let i = 0; i < n; i++) {
+      const r = find(i); let c = cards.get(r); if (!c) cards.set(r, c = { verts: [], w: {} }); c.verts.push(i);
+      for (let k = 0; k < 4; k++) { const ch = chainOf[si.getComponent(i, k)], w = sw.getComponent(i, k); if (ch && w > 0) c.w[ch] = (c.w[ch] || 0) + w; }
+    }
+    for (const j of sbm.joints) { const m = /Hair(\d+)_(\d+)/i.exec(j.bone.name); if (m) (chains[+m[2]] ||= [])[+m[1] - 1] = j; }
+    const used = {};
+    for (const card of cards.values()) {
+      const ch = +Object.keys(card.w).sort((a, b) => card.w[b] - card.w[a])[0], js = chains[ch];
+      if (!ch || !js || js.length < 3 || js.includes(undefined)) continue;                      // the fringe keeps its own short chains
+      if (!used[ch]) { used[ch] = 1; continue; }                                                // the first card keeps the original chain
+      const src = js.map(j => j.bone); src.push(js[js.length - 1].child);
+      if (src.some((b, d) => !b || (d && b.parent !== src[d - 1]))) continue;
+      const tag = 'x' + used[ch]++, map = new Map(), copy = []; let parent = src[0].parent;
+      for (const b of src) {
+        const nb = new THREE.Bone(); nb.name = b.name + tag; nb.position.copy(b.position); nb.quaternion.copy(b.quaternion); nb.scale.copy(b.scale); parent.add(nb); nb.updateMatrix(); nb.updateMatrixWorld(true); parent = nb; copy.push(nb);
+        const bi = bones0.indexOf(b); if (bi >= 0) { map.set(bi, bones.length); bones.push(nb); inv.push(sk.boneInverses[bi].clone()); }
+      }
+      for (const i of card.verts) for (let k = 0; k < 4; k++) { const to = map.get(si.getComponent(i, k)); if (to !== undefined) si.setComponent(i, k, to); }
+      js.forEach((j, d) => sbm.addJoint(new Joint(copy[d], copy[d + 1], j.settings, j.colliderGroups)));
+    }
+    g.setAttribute('skinIndex', si);
+    mesh.bind(new THREE.Skeleton(bones, inv), mesh.bindMatrix);
+    // when the locks part they must show more hair, not the back of her neck
+    let under = null; vrm.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/HairBack/i.test(m.name) && !m.isOutline) under = m; });
+    const neck = vrm.humanoid?.getRawBoneNode('neck');
+    if (under && neck) { const nape = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), under); nape.scale.set(0.042, 0.08, 0.036); nape.position.set(0, 0.03, -0.04); nape.castShadow = false; neck.add(nape); }
+  }
+  let lastT = 0, moving = 0, still = false;          // still: a freeze-frame keeps the wind of the ride
   // points a two-bone chain at a world-space target and returns the lower bone's world rotation in Q.p
   const chain = (up, lo, target, la, lb, poleLocal, v0) => {
     up.getWorldPosition(W3.a);
@@ -249,7 +289,7 @@ export function buildRider() {
   function poseVRM(dist, t, th, steerAngle, rock, bob) {
     const dt = Math.min(Math.max(t - lastT, 0), 0.05); lastT = t;
     if (Math.abs(lightT - lightK) > 0.002 || !mats.done) { lightK += (lightT - lightK) * (mats.done ? 0.08 : 1); mats.done = true; for (const m of mats) { m.color.copy(m.userData.c0).multiplyScalar(lightK); if (m.userData.s0) m.shadeColorFactor.copy(m.userData.s0).multiplyScalar(lightK); } }
-    moving += ((dist > 0 ? 1 : 0) - moving) * 0.1;
+    moving += ((dist > 0 || still ? 1 : 0) - moving) * 0.1;
     root.updateMatrixWorld(true); root.getWorldQuaternion(Q.r);
     B.hips.position.set(rock * 0.25 / S, (HIP.y + bob) / S, HIP.z / S);
     B.hips.rotation.set(0.36, 0, -rock * 1.4);
@@ -272,18 +312,76 @@ export function buildRider() {
       for (const f of ['Index', 'Middle', 'Ring', 'Little']) { B[sd + f + 'Proximal']?.rotation.set(0, 0, -s * 1.0); B[sd + f + 'Intermediate']?.rotation.set(0, 0, -s * 1.1); B[sd + f + 'Distal']?.rotation.set(0, 0, -s * 0.5); }
       B[sd + 'ThumbMetacarpal']?.rotation.set(0, s * 0.5, 0); B[sd + 'ThumbProximal']?.rotation.set(0, s * 0.4, 0);
     }
-    // hair and cloth: gravity plus the headwind of riding
+    // hair in the wind. A spring bone only knows one outside force ("gravity"), so each joint gets its own: real gravity,
+    // the headwind of riding (weak at the sheltered roots, strong at the ends), and a ripple that runs from root to tip.
+    // The locks share most of that ripple, so they swing as a body of hair; each adds a little of its own.
     const sbm = vrm.springBoneManager;
     if (sbm) {
-      W3.wind.set(Math.sin(t * 2.3) * 0.12, 0, -1).applyQuaternion(Q.r).multiplyScalar(2.3 * moving * (0.85 + 0.15 * Math.sin(t * 5.1))).y -= 0.45;
-      const gp = W3.wind.length(); W3.wind.multiplyScalar(1 / gp);
-      for (const j of sbm.joints) { if (!/hair/i.test(j.bone.name)) continue; if (j.userData === undefined) { j.userData = { g: j.settings.gravityPower }; j.settings.stiffness *= 0.3; } j.settings.gravityDir.copy(W3.wind); j.settings.gravityPower = Math.max(j.userData.g, 0.05) + gp * 1.5; }
+      W3.back.set(0, 0, -1).applyQuaternion(Q.r); W3.side.set(1, 0, 0).applyQuaternion(Q.r);
+      B.head.getWorldQuaternion(Q.f); W3.hs.set(1, 0, 0).applyQuaternion(Q.f); W3.hb.set(0, 0, -1).applyQuaternion(Q.f);          // the head's own sideways and backwards
+      if (!hair.length) {
+        sbm.reset(); splitLocks(); sbm.setInitState();
+        const len = {}, lat = {}, fwd = {}; let far = 1e-6;
+        B.head.getWorldPosition(W3.a);
+        for (const j of sbm.joints) {
+          const m = /Hair(\d+)_(\d+)(?:x(\d+))?/i.exec(j.bone.name); if (!m) continue; const d = +m[1], c = +m[2]; len[c] = Math.max(len[c] || 0, d);
+          if (d === 1) { j.bone.getWorldPosition(W3.t).sub(W3.a); lat[c] = W3.t.dot(W3.hs); fwd[c] = -W3.t.dot(W3.hb); far = Math.max(far, Math.abs(lat[c])); }
+          hair.push({ j, d, c, id: c * 100 + (+m[3] || 0), s0: j.settings.stiffness, drag: j.settings.dragForce, q0: (j._initialLocalRotation || j.bone.quaternion).clone() });
+        }
+        for (const j of sbm.joints) j.center = root;          // simulate in the bicycle's frame: the headwind comes from the model below, not from frame-to-frame travel, so it is the same at any frame rate and in a freeze-frame
+        sbm.reset();
+        for (const c of sbm.colliders) { const n = c.parent?.name || ''; if (/UpperArm/.test(n)) c.shape.radius = 0.08; else if (/UpperChest/.test(n) && c.shape.type === 'capsule') c.shape.radius = 0.082; }      // the sleeves and shoulders of a loose shirt
+        for (const h of hair) {
+          h.k = h.d / len[h.c]; h.long = len[h.c] >= 4;                    // k: 0 at the scalp, 1 at the tip
+          h.sd = (lat[h.c] || 0) / far;                                    // which side of the head the lock grows from
+          h.e = h.long ? clamp((fwd[h.c] / far + 0.9) / 0.9, 0, 1) : 0;     // how open to the wind its root is: 1 at the temples, 0 behind the head
+          const r1 = Math.sin(h.id * 12.9898) * 43758.5453, r2 = Math.sin(h.id * 78.233) * 12543.123;
+          h.ph = (r1 - Math.floor(r1)) * 6.283; h.v = (r2 - Math.floor(r2)) - 0.5;      // its own phase and character
+          if (h.long && h.d === 2) h.j.bone.scale.setScalar(1 + h.v * 0.36);            // and its own length, so the ends do not line up
+          if (h.e > 0.9) h.j.colliderGroups = h.j.colliderGroups.filter(g => g.colliders.every(c => /Head|Neck/.test(c.parent?.name || '')));      // the temple locks hang in front of the shoulders at rest; the wind must be free to carry them back over
+        }
+      }
+      const gust = 0.87 + 0.09 * Math.sin(t * 0.83) + 0.06 * Math.sin(t * 2.1 + 1.3) + 0.04 * Math.sin(t * 4.7);          // the air is never steady
+      const cross = 0.05 + 0.06 * Math.sin(t * 0.41) + 0.03 * Math.sin(t * 1.27 + 2.0) - steerAngle * 0.5;                     // slow side drift, and swing-out in bends
+      for (const h of hair) {
+        const k = h.k, st = h.j.settings, m = moving;
+        if (h.long) {
+          const e = h.e * h.e * h.e, body = 0.3 + 0.7 * k, own = 1 + h.v * 0.3 * body;        // own: every lock rides the wind a little differently along its whole length
+          const reach = lerp(0.07 + 0.93 * Math.pow(k, 1.5), 0.34 + 0.52 * k, e);       // the head and back shelter the roots behind, so the hair falls at the nape before it lifts; the temple locks take the wind from the root
+          const blow = 0.7 * reach * gust * own * m;
+          const fp = h.sd * 1.3 + h.v * 1.2;                                              // the hair flaps like a flag: one wave runs from the scalp to the ends, growing as it goes, and every lock rides it a little out of step
+          const flag = 0.7 * Math.sin(t * 6.5 - k * 7.0 + fp) + 0.3 * Math.sin(t * 10.3 - k * 10.0 + fp * 2.0 + 1.0);
+          const snake = 0.7 * Math.sin(t * 5.1 - k * 6.0 + fp + 2.0) + 0.3 * Math.sin(t * 8.3 - k * 9.0 + fp * 1.7);
+          const sway = (snake * 0.1 * (0.15 + 0.85 * k) + cross * body) * (1 - 0.6 * e) * m
+            + Math.sin(t * 5.9 - k * 3.4 + h.ph) * 0.05 * (0.25 + 0.75 * k) * (1 + e) * m                                    // each lock adds a flick of its own
+            + h.sd * lerp(0.05 - 0.15 * k, 0.07 - 0.05 * k, e) * m;                                                         // the air parts round the head and closes again in its wake
+          const lift = (flag * 0.2 * Math.pow(k, 0.8) + 0.03 * body + Math.sin(t * 8.9 - k * 5.0 + h.ph * 1.7) * 0.03 * k + h.v * 0.1 * k) * m;
+          W3.wind.set(0, -0.34 * (1 - 0.15 * k * m) + lift, 0).addScaledVector(W3.back, blow).addScaledVector(W3.side, sway);
+          st.stiffness = h.s0 * (0.42 - 0.24 * k) * (1 - 0.4 * e * m) * (1 - h.v * 0.4);  // supple towards the ends,
+          st.dragForce = h.drag * (0.8 + 0.3 * k);                                      // but the ends are damped so they curve, not whip
+        } else {                                                                        // the fringe under the hat brim breathes as one, each spike a little apart
+          const f = Math.sin(t * 4.3) * 0.6 + Math.sin(t * 6.7 + h.ph) * 0.4;
+          W3.wind.set(0, -0.3 + (0.06 + 0.07 * Math.sin(t * 5.1 + h.ph * 0.6)) * m, 0).addScaledVector(W3.back, 0.12 * gust * m).addScaledVector(W3.side, (f * 0.15 + cross * 0.5) * m);
+          st.stiffness = h.s0 * 0.24;
+        }
+        const pw = W3.wind.length();
+        st.gravityDir.copy(W3.wind).multiplyScalar(1 / pw); st.gravityPower = pw;
+      }
     }
     const em = vrm.expressionManager; if (em) { const b = t % 4.3; em.setValue('blink', b < 0.14 ? Math.sin(b / 0.14 * Math.PI) : 0); }
     root.getWorldPosition(W3.now);
     if (W3.now.distanceToSquared(W3.last) > 9) { vrm.update(0); sbm?.reset(); for (let i = 0; i < 45; i++) vrm.update(1 / 30); }      // after a jump cut, let the hair settle into the wind
     else vrm.update(dt);
     W3.last.copy(W3.now);
+    // no lock may fold: each joint bends only so far from its rest pose, less towards the tip, and never against the joint before it
+    let pc = -1;
+    for (const h of hair) if (h.long) {
+      const q = h.j.bone.quaternion; Q.i.copy(h.q0).invert().multiply(q); if (Q.i.w < 0) Q.i.set(-Q.i.x, -Q.i.y, -Q.i.z, -Q.i.w);      // the bend at this joint
+      let ang = 2 * Math.acos(Math.min(1, Q.i.w)), want = Math.min(ang, h.d === 1 ? 0.75 : Math.max(0.22, 0.6 - 0.09 * (h.d - 2)));
+      if (h.id === pc && h.d > 2 && Q.i.x * W3.bend.x + Q.i.y * W3.bend.y + Q.i.z * W3.bend.z < 0) want *= 0.75;                         // a zigzag
+      if (want < ang - 1e-4) { q.copy(Q.f.copy(h.q0).slerp(q, want / ang)); Q.i.copy(h.q0).invert().multiply(q); if (Q.i.w < 0) Q.i.set(-Q.i.x, -Q.i.y, -Q.i.z, -Q.i.w); }
+      W3.bend.set(Q.i.x, Q.i.y, Q.i.z); pc = h.id;
+    }
   }
 
   // --- two-bone IK: returns the middle joint
@@ -405,5 +503,5 @@ export function buildRider() {
   }
 
   update(0, 0, 0);
-  return { root, update, ready, setLight };
+  return { root, update, ready, setLight, setStill(v) { still = v; if (v) moving = 1; } };
 }
